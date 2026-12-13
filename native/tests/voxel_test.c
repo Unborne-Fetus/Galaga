@@ -41,7 +41,17 @@ static int during_game(const GalagaFrame *f,void *unused) {
         if(s.player_shot_pixels) seen|=2;
         if(s.enemy_shot_pixels) seen|=4;
         if(s.particle_min_z<-.1f && s.particle_max_z>.1f) seen|=8;
+        if(s.banked_player) seen|=32;
+        if(s.banked_enemies) seen|=64;
+        if(s.lingering_particles) seen|=128;
         if(f->number>=970 && s.actors>=22 && s.hud_pixels && !(seen&16)) {
+            int sides_match=1,star_pixels=0;
+            for(int sy=0;sy<h;++sy) for(int sx=0;sx<w/8;++sx) {
+                uint32_t left=pixels[sy*w+sx];
+                if(left!=pixels[sy*w+w-1-sx]) sides_match=0;
+                if(left!=0xff030611) ++star_pixels;
+            }
+            check(sides_match&&star_pixels,"ultrawide edges have matching decorated backdrops");
             ppm("arcade",pixels,w,h);
             uint64_t before=frame_hash(pixels,w*h);
             unsigned game_frame=galaga_get_frame(),stage=galaga_get_stage(),shots=galaga_get_shots();
@@ -49,6 +59,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
             check(before!=frame_hash(pixels,w*h),"camera changes rendered scene");
             check(s.hud_pixels==galaga_voxel_stats(scene).hud_pixels,"camera preserves HUD");
             check(galaga_get_frame()==game_frame && galaga_get_stage()==stage && galaga_get_shots()==shots,"camera leaves game logic alone");
+            check(galaga_voxel_stats(scene).front_hulls>0,"level cockpit sees three-dimensional forward hulls");
             ppm("cockpit",pixels,w,h);
             check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),"Tab restores identical arcade scene at same frame");
             check(galaga_voxel_render(scene,f,1,2048,576,&pixels),"render super-ultrawide");
@@ -56,7 +67,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
             seen|=16;
         }
     }
-    return (seen!=31 || f->number<1200) && f->number<5000;
+    return (seen!=255 || f->number<1200) && f->number<5000;
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
@@ -69,6 +80,9 @@ int main(int argc,char **argv) {
     check((seen&4)!=0,"enemy projectiles use voxel geometry");
     check((seen&8)!=0,"recovered explosions emit into both directions of depth");
     check((seen&16)!=0,"both camera render paths exercised");
+    check((seen&32)!=0,"moving player fighter banks");
+    check((seen&64)!=0,"turning enemy fighters bank");
+    check((seen&128)!=0,"blast debris remains visible past the old expiry");
     if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");
     return errors?1:0;
 }

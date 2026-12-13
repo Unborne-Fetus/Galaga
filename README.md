@@ -40,25 +40,29 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | Space or J | Fire |
 | X | Hold for autofire |
 | 5 | Insert a credit |
-| P | Pause / resume |
+| Esc or P | Open or close the pause menu |
 | M | Mute / unmute |
 | Tab | Switch between arcade and cockpit view |
 | F11 | Fullscreen |
-| Esc | Close the desktop game; pause in the browser |
+| ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
 The browser page also has touch buttons. Click **Play** once to enable the
 game and audio, then use **Start** or Enter. There is no controller accessory
-configuration.
+configuration. In the pause menu, **Check for Updates** opens the project's
+release list. On desktop, download the newer ZIP and extract the whole folder.
+On a deployed Web build, reload to check the current build and fetch its matching
+JavaScript and WebAssembly, without manually clearing the browser cache.
 
 ## Voxel remaster (0.3)
 
 The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
-Its starfield extends to fill the window. Tab switches to the first-person
+Its decorative side starfields mirror each other. Tab switches to the first-person
 cockpit during a round. The cockpit faces the formation head-on; both views
-share the same live game. Every opaque sprite
-pixel, including both kinds of projectiles, becomes a 1×1×1 voxel. Explosions
-keep their source animation and add voxel fragments that spread along all three
-axes. Original scoring, collisions, movement and audio timing are unchanged.
+share the same live game. Ships bank as they move, and the level cockpit
+shows real forward hulls instead of the overhead sprites. Every opaque sprite
+pixel, including both kinds of projectiles, text and reserve icons, becomes
+a 1×1×1 voxel. Explosions keep their source animation and add brighter,
+slower-moving fragments that spread along all three axes. Original scoring, collisions, movement and audio timing are unchanged.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
 The browser's **Change view** control mirrors Tab for touch devices.
 

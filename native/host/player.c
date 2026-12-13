@@ -1,6 +1,7 @@
 #include "galaga_display.h"
 #include "galaga_voxel.h"
 #include <SDL.h>
+#include "pause_menu.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +17,12 @@ static SDL_AudioDeviceID audio;
 static GalagaVoxel *voxel;
 static int tex_width,tex_height,cockpit,render_error;
 static unsigned rendered_frames;
-enum { VIEW_KEY=64 };
+enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY };
+#ifndef __EMSCRIPTEN__
+static int pause_selection, pause_smoke_seen;
+static unsigned resume_blocked;
+static const char releases_url[]="https://github.com/Unborne-Fetus/Galaga/releases";
+#endif
 unsigned galaga_get_view(void) { return (unsigned)cockpit; }
 unsigned galaga_get_rendered_frames(void) { return rendered_frames; }
 
@@ -41,6 +47,24 @@ static void apply_web_size(void) {
 #endif
 void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys; }
 
+static void show_pause(int show) {
+    paused=show;
+    if(audio) SDL_ClearQueuedAudio(audio);
+    next_frame=0;
+#ifndef __EMSCRIPTEN__
+    if(show) pause_selection=0;
+    else resume_blocked=GALAGA_START|GALAGA_FIRE|GALAGA_AUTO_FIRE|GALAGA_COIN;
+#else
+    EM_ASM({if (Module.galagaShowPause) Module.galagaShowPause(!!$0);},show);
+#endif
+}
+static void toggle_mute(void) {
+    muted=!muted;
+    if(audio) SDL_ClearQueuedAudio(audio);
+#ifdef __EMSCRIPTEN__
+    EM_ASM({if (Module.galagaShowMute) Module.galagaShowMute(!!$0);},muted);
+#endif
+}
 static void present(const GalagaFrame *f) {
 #ifdef __EMSCRIPTEN__
     apply_web_size();
@@ -63,8 +87,11 @@ static void present(const GalagaFrame *f) {
     if(!galaga_voxel_render(voxel,f,cockpit,w,h,&pixels) ||
        SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
        SDL_RenderCopy(renderer,texture,0,0)<0) { render_error=1; return; }
+#ifndef __EMSCRIPTEN__
+    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted);
+#endif
     SDL_RenderPresent(renderer);
-    ++rendered_frames;
+    if(!paused) ++rendered_frames;
 }
 static void wait_frame(void) {
     if(smoke) return;
@@ -111,22 +138,53 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(e.type==SDL_QUIT) return 0;
             if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) { presses=web_keys=web_presses=0; }
             if(e.type==SDL_KEYDOWN && !e.key.repeat) {
-                presses|=map_key(e.key.keysym.sym);
-                if(e.key.keysym.sym==SDLK_TAB) cockpit=!cockpit;
-                if(e.key.keysym.sym==SDLK_p) paused=!paused;
-                if(e.key.keysym.sym==SDLK_m) muted=!muted;
-                if(e.key.keysym.sym==SDLK_F11) SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
-                if(e.key.keysym.sym==SDLK_ESCAPE) {
-#ifdef __EMSCRIPTEN__
-                    paused=!paused;
-#else
-                    return 0;
-#endif
+                SDL_Keycode key=e.key.keysym.sym;
+                if(key==SDLK_ESCAPE || key==SDLK_p) {
+                    presses=web_keys=web_presses=0;
+                    show_pause(!paused);continue;
                 }
+                if(paused) {
+#ifndef __EMSCRIPTEN__
+                    if(key==SDLK_UP) pause_selection=(pause_selection+4)%5;
+                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%5;
+                    if(key==SDLK_RETURN || key==SDLK_KP_ENTER) {
+                        switch(pause_selection) {
+                        case 0: show_pause(0);break;
+                        case 1: cockpit=!cockpit;break;
+                        case 2: toggle_mute();break;
+                        case 3:
+                            if(SDL_OpenURL(releases_url)<0)
+                                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga updates",releases_url,window);
+                            break;
+                        case 4: return 0;
+                        }
+                    }
+#endif
+                    continue;
+                }
+                presses|=map_key(key);
+                if(key==SDLK_TAB) cockpit=!cockpit;
+                if(key==SDLK_m) toggle_mute();
+                if(key==SDLK_F11) SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
             }
         }
-        if(web_presses&VIEW_KEY) { cockpit=!cockpit; web_presses&=~VIEW_KEY; }
-        if(paused) { if(audio) SDL_ClearQueuedAudio(audio); present(f); }
+        unsigned host_presses=web_presses&HOST_KEYS;
+        web_presses&=~HOST_KEYS;
+        if(host_presses&PAUSE_KEY) { presses=web_keys=web_presses=0;show_pause(!paused); }
+        if(host_presses&VIEW_KEY) cockpit=!cockpit;
+        if(host_presses&MUTE_KEY) toggle_mute();
+        if(paused) present(f);
+#ifndef __EMSCRIPTEN__
+        if(paused && smoke && !pause_smoke_seen) {
+            pause_smoke_seen=1;
+            // Paused loop consumes menu commands, without advancing f.
+            const SDL_Keycode sequence[]={SDLK_DOWN,SDLK_DOWN,SDLK_RETURN,SDLK_ESCAPE};
+            for(unsigned i=0;i<sizeof(sequence)/sizeof(*sequence);++i) {
+                SDL_Event event;SDL_zero(event);event.type=SDL_KEYDOWN;event.key.keysym.sym=sequence[i];
+                if(SDL_PushEvent(&event)<=0) return 0;
+            }
+        }
+#endif
         if(paused) {
 #ifdef __EMSCRIPTEN__
             emscripten_sleep(20);
@@ -135,9 +193,24 @@ static int tick(const GalagaFrame *f,void *unused) {
 #endif
         }
     } while(paused);
-    unsigned keys=(keyboard_input()|presses|web_keys|web_presses)&~VIEW_KEY;
+    unsigned hardware_keys=keyboard_input();
+#ifndef __EMSCRIPTEN__
+    resume_blocked&=hardware_keys;
+    hardware_keys&=~resume_blocked;
+#endif
+    unsigned keys=(hardware_keys|presses|web_keys|web_presses)&~HOST_KEYS;
     web_presses=0;
     if(smoke) {
+#ifndef __EMSCRIPTEN__
+        if(f->number==400) {
+            SDL_Event event;SDL_zero(event);event.type=SDL_KEYDOWN;event.key.keysym.sym=SDLK_ESCAPE;
+            if(SDL_PushEvent(&event)<=0) render_error=1;
+        }
+        if(f->number==401) {
+            if(!pause_smoke_seen || !muted || paused) render_error=1;
+            if(muted) toggle_mute();
+        }
+#endif
         if(f->number==690 || f->number==1000) {
             SDL_Event event; SDL_zero(event); event.type=SDL_KEYDOWN; event.key.keysym.sym=SDLK_TAB;
             if(SDL_PushEvent(&event)<=0) render_error=1;
@@ -166,7 +239,7 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F11: fullscreen  Esc: close (browser: pause)");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();
@@ -198,6 +271,6 @@ int main(int argc,char **argv) {
     SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();
     if(render_error) { fputs("Galaga display or camera check failed.\n",stderr);return 1; }
     if(smoke && (observed_stage<1 || observed_shots<2 || rendered_frames!=1783)) { fputs("Native player check failed\n",stderr);return 1; }
-    if(smoke) puts("NATIVE PLAYER PASS: SDL display, Tab camera, recovered gameplay and audio output");
+    if(smoke) puts("NATIVE PLAYER PASS: SDL display, Escape pause/menu, Tab camera, recovered gameplay and audio output");
     return 0;
 }

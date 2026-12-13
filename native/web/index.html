@@ -7,18 +7,36 @@
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090b13;color:#e7eaf3;font:15px system-ui,sans-serif;text-align:center}main{margin:auto;padding:14px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1100px;margin:0 auto 10px}h1{font-size:22px;letter-spacing:.2em;margin:0;color:#ff414f}a{color:#a6b7d5}p{margin:10px 0;color:#b8c1d4;font-size:13px}#screen{position:relative;width:100%;height:max(160px,calc(100svh - 168px));margin:auto;line-height:0;background:black;box-shadow:0 0 0 1px #252c40,0 12px 60px #0008}canvas{display:block;width:100%!important;height:100%!important;image-rendering:pixelated;outline:none}button{font:inherit;color:#fff;background:#27324e;border:1px solid #536284;border-radius:6px;padding:10px 17px;touch-action:none;cursor:pointer}button:hover{background:#35466b}button:focus-visible,a:focus-visible{outline:3px solid #a0e5ff;outline-offset:3px}button:disabled{opacity:.6;cursor:wait}#boot{position:absolute;inset:0;display:grid;place-content:center;gap:18px;background:#090b13e8;line-height:1.5}#boot[hidden]{display:none}#boot p{max-width:230px}nav{display:flex;justify-content:center;gap:9px;margin:12px auto 0}kbd{font:inherit;color:#fff}footer{margin-top:10px;font-size:12px;color:#8895b0}@media(max-width:600px) and (orientation:portrait){#screen{width:min(100%,calc(max(160px,100svh - 184px)*7/9));height:auto;aspect-ratio:7/9}canvas{position:absolute;inset:0}}@media(max-height:550px){main{padding:6px}header{margin-bottom:5px}#screen{height:max(100px,calc(100svh - 130px))}nav{margin-top:6px}p{margin:6px 0}}
+#pause{position:absolute;inset:0;display:grid;place-items:center;background:#040a14a8;line-height:1.4;z-index:2}
+#pause[hidden]{display:none}.pause-card{display:grid;gap:7px;width:min(90%,292px);max-height:96%;overflow:auto;padding:10px 14px;background:#0c1729;border:1px solid #64b5e0;border-radius:6px}
+.pause-card h2{font-size:19px;margin:0 0 4px}.pause-card button,.pause-card a{line-height:1.2;padding:7px}
 </style>
 <main>
-<header><h1>GALAGA</h1><a href="https://github.com/Unborne-Fetus/Galaga" target="_blank" rel="noopener">Source &amp; downloads</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div></div>
-<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button id="camera" type="button">Change view</button></nav>
-<p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
+<header><h1>GALAGA</h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Check for updates</a></header>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Change view</button><button id="pause-mute" type="button">Mute</button><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Check for updates</a></div></div></div>
+<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button id="camera" type="button">Change view</button><button id="pause-button" type="button">Pause</button></nav>
+<p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
 </main>
 <script>
-let running=false,keys=0;
+let running=false,keys=0,buildToken=String(Date.now());
 const canvas=document.querySelector('#canvas'),statusLabel=document.querySelector('#status'),play=document.querySelector('#play');
+const pauseMenu=document.querySelector('#pause'),resume=document.querySelector('#resume');
+const pauseMute=document.querySelector('#pause-mute'),controls=document.querySelector('nav');
+function buildURL(path,prefix=''){
+  const url=new URL(prefix+path,document.baseURI);
+  url.searchParams.set('build',buildToken);
+  return url.href;
+}
 var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
+  locateFile(path,prefix){return buildURL(path,prefix);},
+  galagaShowPause(open){
+    pauseMenu.hidden=!open;
+    controls.inert=open;
+    keys=0;Module._galaga_web_input(0);
+    if(open)resume.focus();else canvas.focus();
+  },
+  galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';},
   onRuntimeInitialized(){statusLabel.textContent='Ready to play.';play.disabled=false;},
   onAbort(){statusLabel.textContent='The game could not start. Reload to try again.';play.disabled=true;}
 };
@@ -37,20 +55,53 @@ for(const button of document.querySelectorAll('[data-key]')){
   button.addEventListener('pointerdown',event=>{if(!running)return;event.preventDefault();button.setPointerCapture(event.pointerId);keys|=key;Module._galaga_web_input(keys);});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>{if(!running)return;keys&=~key;Module._galaga_web_input(keys);});
 }
-function switchView(){
+function pulse(mask){
   if(!running)return;
-  Module._galaga_web_input(keys|64);
+  Module._galaga_web_input(keys|mask);
   Module._galaga_web_input(keys);
 }
+function switchView(){pulse(64);}
+function togglePause(){keys=0;pulse(128);}
+document.querySelector('#pause-button').addEventListener('click',togglePause);
+resume.addEventListener('click',togglePause);
+document.querySelector('#pause-view').addEventListener('click',switchView);
+pauseMute.addEventListener('click',()=>pulse(256));
 document.querySelector('#camera').addEventListener('click',()=>{if(running){switchView();canvas.focus();}});
 window.addEventListener('keydown',event=>{
+  if(running&&['Escape','KeyP'].includes(event.code)&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+    event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)togglePause();return;
+  }
+  if(!pauseMenu.hidden){
+    if(event.code==='Tab'){
+      const items=Array.from(pauseMenu.querySelectorAll('button,a'));
+      const index=items.indexOf(document.activeElement);
+      if((!event.shiftKey&&index===items.length-1)||(event.shiftKey&&index===0)){
+        event.preventDefault();items[event.shiftKey?items.length-1:0].focus();
+      }
+    }
+    return;
+  }
   if(running&&event.target===canvas&&event.code==='Tab'&&!event.shiftKey&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
     event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)switchView();
   }
 },true);
 window.addEventListener('blur',()=>{keys=0;if(running)Module._galaga_web_input(0);});
-window.addEventListener('keydown',event=>{if(running&&['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();});
+window.addEventListener('keydown',event=>{if(running&&pauseMenu.hidden&&event.target===canvas&&['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();});
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
+// Recheck the deployed manifest on every page load. Both runtime files use
+// the same content token, so a browser never intentionally mixes versions.
+(async()=>{
+  try{
+    const response=await fetch('galaga-build.json',{cache:'no-store'});
+    if(response.ok){
+      const info=await response.json();
+      if(/^[a-f0-9]{64}$/.test(info.build))buildToken=info.build;
+    }
+  }catch{/* Local/unpackaged runs avoid a stored build token. */}
+  const script=document.createElement('script');
+  script.src=buildURL('galaga.js');
+  script.onerror=()=>{statusLabel.textContent='Could not load Galaga. Reload to try again.';};
+  document.body.append(script);
+})();
 </script>
-<script src="galaga.js"></script>
 </html>

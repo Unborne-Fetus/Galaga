@@ -93,7 +93,7 @@ jobs:
       - name: Stage browser download
         run: |
           mkdir -p build/web-package
-          cp build/web/index.html build/web/galaga.js build/web/galaga.wasm native/NOTICES.md build/web-package/
+          cp build/web/index.html build/web/galaga.js build/web/galaga.wasm build/web/galaga-build.json native/NOTICES.md build/web-package/
           python -m zipfile -c build/Galaga-Native-Web.zip build/web-package/*
       - uses: actions/upload-artifact@v4
         with:

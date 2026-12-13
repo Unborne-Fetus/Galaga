@@ -6,14 +6,17 @@
 typedef struct { float x,y,z; } Vec;
 typedef struct { float x,y,d; } Point;
 typedef struct { Vec origin,velocity; uint64_t born; uint32_t color; } Particle;
-enum { PARTICLES=1536 };
-enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR };
+enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58 };
+enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR, ARCADE_ACTOR, COCKPIT_HULL };
 static const float COCKPIT_EYE_Y=430.f, COCKPIT_EYE_Z=70.f;
+typedef struct { float x,y,vx,bank,pitch,turn; int tracked; } Motion;
 struct GalagaVoxel {
     uint32_t *rgb;
     float *depth;
     int w,h,view;
     size_t capacity;
+    Motion motion[64];
+    float pivot_x,pivot_y,cos_bank,sin_bank,cos_pitch,sin_pitch,cos_turn,sin_turn;
     float scale, cx, cy, focal, pilot, aim, camera_x, actor_y, actor_z;
     uint64_t flash;
     unsigned last_shots;
@@ -41,19 +44,28 @@ static uint32_t tint(uint32_t c,unsigned shade) {
 static float lane_height(float y) {
     return COCKPIT_EYE_Z+(130.f-y)*(COCKPIT_EYE_Y-y)*.0019f;
 }
+static Vec pivot_ship(const GalagaVoxel *v,Vec p) {
+    float x=p.x-v->pivot_x,y=p.y-v->pivot_y,z=p.z;
+    float bx=x*v->cos_bank+z*v->sin_bank,bz=z*v->cos_bank-x*v->sin_bank;
+    float py=y*v->cos_pitch-bz*v->sin_pitch,pz=y*v->sin_pitch+bz*v->cos_pitch;
+    return (Vec){v->pivot_x+bx*v->cos_turn-py*v->sin_turn,
+        v->pivot_y+bx*v->sin_turn+py*v->cos_turn,pz};
+}
 static Point project(const GalagaVoxel *v,Vec p) {
-    if(v->view==COCKPIT || v->view==COCKPIT_ACTOR) {
+    if(v->view==COCKPIT_ACTOR || v->view==ARCADE_ACTOR || v->view==COCKPIT_HULL) p=pivot_ship(v,p);
+    if(v->view==COCKPIT || v->view==COCKPIT_ACTOR || v->view==COCKPIT_HULL) {
         if(v->view==COCKPIT_ACTOR) {
             // Turn the entire cube mesh ninety degrees: face is upright, depth remains 1 voxel.
             p=(Vec){p.x,v->actor_y+p.z,v->actor_z-(p.y-v->actor_y)};
-        }
+        } else if(v->view==COCKPIT_HULL) p.z+=v->actor_z;
         float d=COCKPIT_EYE_Y-p.y;
         if(d<8.f) return (Point){0,0,-1};
         float sx=v->focal*(p.x-v->pilot)/d,sy=v->focal*(COCKPIT_EYE_Z-p.z)/d;
         return (Point){v->cx+sx,v->cy+sy,1.f/d};
     }
-    float x=(p.x-112.f+(v->view==HUD?0.f:.38f*p.z))*v->scale+v->cx;
-    float y=(p.y-144.f+(v->view==HUD?0.f:-.28f*p.z))*v->scale+v->cy;
+    // The HUD's front pixel grid stays crisp while the unit cube sides are visible.
+    float x=(p.x-112.f+(v->view==HUD?-.88f:.38f)*p.z)*v->scale+v->cx;
+    float y=(p.y-144.f+(v->view==HUD?-.69f:-.28f)*p.z)*v->scale+v->cy;
     return (Point){x,y,170.f+p.z};
 }
 static float edge(Point a,Point b,float x,float y) { return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x); }
@@ -93,6 +105,29 @@ static unsigned mask(const uint32_t *p,int x,int y,int w,int h) {
         ((x+1==w || !p[y*w+x+1])?RIGHT:0)|
         ((y==0 || !p[(y-1)*w+x])?FRONT:0)|((y+1==h || !p[(y+1)*w+x])?BACK:0);
 }
+static void set_pose(GalagaVoxel *v,const Motion *m,float x,float y) {
+    v->pivot_x=x;v->pivot_y=y;
+    v->cos_bank=cosf(m->bank);v->sin_bank=sinf(m->bank);
+    v->cos_pitch=cosf(m->pitch);v->sin_pitch=sinf(m->pitch);
+    v->cos_turn=cosf(m->turn);v->sin_turn=sinf(m->turn);
+}
+static void motion_step(GalagaVoxel *v,const GalagaFrame *f) {
+    for(unsigned i=0;i<64;++i) {
+        Motion *m=&v->motion[i];
+        if(!(f->ship_mask&(UINT64_C(1)<<i)) || (f->attributes[2*i+1]&2)) {
+            memset(m,0,sizeof(*m)); continue;
+        }
+        float x=(float)f->positions[2*i];
+        float y=f->positions[2*i+1]+256.f*(f->attributes[2*i+1]&1);
+        float vx=m->tracked?x-m->x:0.f,vy=m->tracked?y-m->y:0.f;
+        if(fabsf(vx)>14.f || fabsf(vy)>14.f) { m->bank=m->pitch=m->turn=0.f; vx=vy=0.f; }
+        float turn=vx-m->vx;
+        m->bank+=.29f*(fmaxf(-.63f,fminf(.63f,vx*.25f+turn*.11f))-m->bank);
+        m->pitch+=.22f*(fmaxf(-.34f,fminf(.34f,vy*.084f))-m->pitch);
+        m->turn+=.25f*(fmaxf(-.20f,fminf(.20f,vx*.055f))-m->turn);
+        m->x=x;m->y=y;m->vx=vx;m->tracked=1;
+    }
+}
 static void pixel_layer(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h) {
     for(int iy=0;iy<h;++iy) for(int ix=0;ix<w;++ix) {
         uint32_t c=p[iy*w+ix];
@@ -100,11 +135,44 @@ static void pixel_layer(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h
         box(v,(float)(x+ix),(float)(y+iy),0.f,1.f,1.f,1.f,c,mask(p,ix,iy,w,h));
     }
 }
+/* The top sprite remains a horizontal deck. Add an actual forward prow,
+   canopy and swept wing sections so a zero-pitch camera sees the nose, not
+   an overhead image rotated like a sign. All hull blocks remain unit cubes. */
+static void ship_hull(GalagaVoxel *v,const uint32_t *sprite,int x,int y,int w,int h,unsigned color,int friendly) {
+    static const char *const fighter[6]={
+        "      CC      ","     CCSC     "," BBCCCSSCCBB ","BBCCHHSHHCCBB","BBSSSSSSSSSSBB"," RRR      RRR "};
+    static const char *const boss[6]={
+        " B          B "," BBB  SS  BBB "," BBC CSSC CBB ","BBBBCHHHHCBBBB","BSSBBCCCCBBSSB"," RR        RR "};
+    static const char *const flier[6]={
+        "     CCCC     ","    CCSSCC    ","BB CCCHHCCC BB","BBBCCCHHCCCBBB"," BSSSCCCCSSSB ","  RR      RR  "};
+    static const char *const scout[6]={
+        "      CC      "," B   CSSC   B ","BB  CSHHSC  BB","BBBCCCHHCCCBBB","  BSCCCCCCSB  ","   RR    RR   "};
+    const char *const *rows=friendly?fighter:color<2?boss:color&1?scout:flier;
+    uint32_t body=friendly?0xffdfe8ff:color==0?0xff4bdeac:color==1?0xff5b9cfc:
+                  color&1?0xffeb434b:0xffedb93d;
+    uint32_t wing=friendly?0xff557cc6:color==0?0xff2d7087:color==1?0xff3149a0:
+                  color&1?0xff596dc9:0xff4165b7;
+    int center=x+w/2,tip=y+h/2+(friendly?-4:5);
+    // Surface voxels retain the arcade colors and silhouette from above.
+    pixel_layer(v,sprite,x,y,w,h);
+    for(int row=0;row<6;++row) for(int col=0;rows[row][col];++col) {
+        char part=rows[row][col];
+        if(part==' ') continue;
+        uint32_t c=part=='B'?wing:part=='C'?body:part=='S'?0xff8ee7f3:
+                   part=='H'?0xff141f43:friendly?0xffe74f53:0xfffeb141;
+        int px=center+col-7;
+        int length=part=='C'||part=='H'?8:part=='B'?5:3;
+        int py=tip-(abs(col-7)>4?2:0);
+        for(int d=0;d<length;++d)
+            box(v,(float)px,(float)(py-d),(float)(4-row),1.f,1.f,1.f,
+                d<2?c:tint(c,210),ALL);
+    }
+}
 void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     if(v->started && v->last==f->number) return;
     if(!v->started || f->number<v->last) {
         v->camera_x=112.f; v->emitted=0; v->blasts=0;
-        v->last_shots=0; v->flash=0;
+        v->last_shots=0; v->flash=0; memset(v->motion,0,sizeof(v->motion));
     }
     unsigned ship=f->positions[0x62];
     float target=ship>=16 && ship<=238?ship-8.f:112.f;
@@ -114,6 +182,7 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     v->started=1; v->last=f->number;
     uint64_t new_blasts=f->blast_mask&~v->blasts;
     v->blasts=f->blast_mask;
+    motion_step(v,f);
     for(unsigned slot=0;slot<128 && new_blasts;slot+=2) {
         uint64_t bit=UINT64_C(1)<<(slot/2);
         if(!(new_blasts&bit)) continue;
@@ -121,11 +190,11 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
         uint32_t sprite[1024]; int x,y,w,h;
         if(!galaga_sprite_pixels(f,slot,sprite,&x,&y,&w,&h)) continue;
         static const uint32_t sparks[]={0xfffff6ae,0xffffb046,0xffff6233,0xffef3453,0xff8be2ff};
-        for(unsigned i=0;i<40;++i) {
+        for(unsigned i=0;i<DEBRIS_COUNT;++i) {
             uint32_t seed=hash32((uint32_t)f->number^(slot*131u)^(i*6703u));
-            float vz=2.f*(i+.5f)/40.f-1.f;
+            float vz=2.f*(i+.5f)/DEBRIS_COUNT-1.f;
             float angle=i*2.39996323f+unit(seed)*.23f;
-            float side=sqrtf(1.f-vz*vz),speed=.48f+unit(seed+2u)*1.7f;
+            float side=sqrtf(1.f-vz*vz),speed=.28f+unit(seed+2u)*.94f;
             Particle p={{x+w*.5f,y+h*.5f,0.f},
                 {cosf(angle)*side*speed,sinf(angle)*side*speed,vz*speed},
                 f->number,sparks[seed%5]};
@@ -142,18 +211,23 @@ static void voxel_star(int x,int y,uint32_t color,void *user) {
 }
 static void starfield(GalagaVoxel *v,const GalagaFrame *f) {
     float span=fmaxf(224.f,v->w/v->scale);
-    galaga_star_pixels(f,voxel_star,v);
-    for(unsigned i=0;i<330;++i) {
+    for(unsigned i=0;i<270;++i) {
         float x=112.f+(unit(i*13u+919u)-.5f)*(v->view==COCKPIT?1100.f:span);
         float y=fmodf(unit(i*13u+920u)*370.f+f->number*(.05f+.11f*unit(i+11u)),370.f)-65.f;
         float z=-8.f-67.f*unit(i*13u+921u);
         if(v->view==COCKPIT) {
             y-=125.f;
             z=COCKPIT_EYE_Z+(unit(i*13u+922u)-.5f)*(COCKPIT_EYE_Y-y)*.79f;
-        } else if(x>=-1.f && x<=225.f) continue;
+        } else if(x>=-2.f) continue;
         uint32_t c=(i%6==0)?0xff6988ad:(i%7==0)?0xff986c88:(i%3==0)?0xff4e626b:0xff415674;
         box(v,x,y,z,1.f,1.f,1.f,c,ALL);
     }
+    // Mirror the backdrop only; enemies, HUD, and gameplay stars are not duplicated.
+    for(int y=0;y<v->h;++y) for(int x=0;x<v->w/2;++x) {
+        size_t lhs=(size_t)y*v->w+x,rhs=(size_t)y*v->w+v->w-1-x;
+        v->rgb[rhs]=v->rgb[lhs];v->depth[rhs]=v->depth[lhs];
+    }
+    galaga_star_pixels(f,voxel_star,v);
 }
 static void panel_quad(GalagaVoxel *v,Vec a,Vec b,Vec c,Vec d,uint32_t color) {
     Point p[4]={project(v,a),project(v,b),project(v,c),project(v,d)};
@@ -244,14 +318,22 @@ static void render_particles(GalagaVoxel *v,uint64_t frame) {
     for(unsigned i=0;i<count;++i) {
         const Particle *p=&v->debris[i];
         uint64_t age=frame-p->born;
-        if(age>=28) continue;
+        if(age>=DEBRIS_AGE) continue;
         float t=(float)age;
         Vec a={p->origin.x+p->velocity.x*t,p->origin.y+p->velocity.y*t,p->origin.z+p->velocity.z*t};
         if(!v->stats.particles || a.z<v->stats.particle_min_z) v->stats.particle_min_z=a.z;
         if(!v->stats.particles || a.z>v->stats.particle_max_z) v->stats.particle_max_z=a.z;
         ++v->stats.particles;
+        if(age>=32) ++v->stats.lingering_particles;
         if(v->view==COCKPIT) a.z+=lane_height(p->origin.y);
-        box(v,a.x,a.y,a.z,1.f,1.f,1.f,tint(p->color,(unsigned)(255.f-t*7.f)),ALL);
+        float bloom=age<22?1.65f:1.22f;
+        unsigned light=(unsigned)(255.f-t*3.85f);
+        box(v,a.x,a.y,a.z,bloom,bloom,bloom,tint(p->color,light),ALL);
+        if(age>3 && age<32 && i%2==0) {
+            const Vec speed=p->velocity;
+            box(v,a.x-2.3f*speed.x,a.y-2.3f*speed.y,a.z-2.3f*speed.z,
+                1.f,1.f,1.f,tint(p->color,light/2u),ALL);
+        }
     }
 }
 int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,int h,const uint32_t **pixels) {
@@ -284,11 +366,24 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
             if(i==0x64 || i==0x66) ++v->stats.player_shot_pixels;
         }
         ++v->stats.actors;
+        const Motion still={0};
+        const Motion *m=(f->ship_mask&(UINT64_C(1)<<(i/2)))?&v->motion[i/2]:&still;
+        if(fabsf(m->bank)>.06f || fabsf(m->pitch)>.06f) {
+            if(i>=0x60) ++v->stats.banked_player;
+            else ++v->stats.banked_enemies;
+        }
+        set_pose(v,m,x+sw*.5f,y+sh*.5f);
         if(pilot) {
-            v->view=COCKPIT_ACTOR;
             v->actor_y=y+sh*.5f;
             v->actor_z=lane_height(v->actor_y);
-        }
+            if(m!=&still) {
+                v->view=COCKPIT_HULL;
+                ++v->stats.front_hulls;
+                ship_hull(v,sprite,x,y,sw,sh,f->sprites[i+1]&63,i>=0x60);
+                continue;
+            }
+            v->view=COCKPIT_ACTOR;
+        } else v->view=m==&still?ARCADE:ARCADE_ACTOR;
         pixel_layer(v,sprite,x,y,sw,sh);
     }
     v->view=pilot?COCKPIT:ARCADE;
@@ -297,6 +392,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
         // Bracket the actual forward path without moving the game's projectiles.
         v->view=COCKPIT_ACTOR;
         v->actor_y=132.f;v->actor_z=lane_height(v->actor_y);
+        const Motion still={0};set_pose(v,&still,v->aim,v->actor_y);
         for(int side=-1;side<=1;side+=2) {
             float x=v->aim+side*6.f;
             for(int j=0;j<3;++j) box(v,x,131.f+j,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
@@ -309,6 +405,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     memset(v->depth,0,n*sizeof(*v->depth));
     v->view=HUD;
     v->cy=h*.5f;
+    v->scale=fminf(fmaxf(1.f,w-6.f)/(float)GALAGA_WIDTH,fmaxf(1.f,h-8.f)/(float)GALAGA_HEIGHT);
     galaga_tile_pixels(f,v->overlay);
     for(size_t i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) if(v->overlay[i]) ++v->stats.hud_pixels;
     pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);

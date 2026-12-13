@@ -20,6 +20,8 @@ def main():
         page.on('console',lambda message: console.append({'type':message.type,'text':message.text}))
         page.add_init_script('''window.testAudioContexts=[];const Audio=window.AudioContext||window.webkitAudioContext;
             if(Audio)window.AudioContext=class extends Audio{constructor(...args){super(...args);window.testAudioContexts.push(this);}};''')
+        runtime_requests=[]
+        page.on('request',lambda request:runtime_requests.append(request.url))
         page.goto(args.url,wait_until='networkidle')
         page.locator('#play:not([disabled])').wait_for(timeout=30000)
         page.locator('#play').click()
@@ -45,13 +47,26 @@ def main():
         page.screenshot(path=str(args.output/'cockpit.png'))
         page.keyboard.press('Tab')
         page.wait_for_function('Module._galaga_get_view()===0',timeout=2000)
-        page.keyboard.press('KeyP')
+        page.keyboard.press('Escape')
+        page.get_by_role('dialog',name='Paused').wait_for(state='visible')
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
         page.wait_for_timeout(250)
         assert page.evaluate('Module._galaga_get_frame()')==frozen,'Pause did not stop game updates'
-        page.keyboard.press('KeyP')
+        view=page.evaluate('Module._galaga_get_view()')
+        page.locator('#pause-view').click()
+        page.wait_for_function('(before)=>Module._galaga_get_view()!=before',arg=view,timeout=2000)
+        page.locator('#pause-mute').click()
+        page.get_by_role('button',name='Unmute',exact=True).wait_for()
+        assert page.get_by_role('dialog').get_by_role('link',name='Check for updates').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases'
+        page.get_by_role('button',name='Resume',exact=True).click()
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
+        page.get_by_role('dialog',name='Paused').wait_for(state='hidden')
+        from urllib.parse import urlsplit, parse_qs
+        requested={name:next(url for url in runtime_requests if urlsplit(url).path.endswith('/'+name))
+                   for name in ('galaga.js','galaga.wasm')}
+        tokens=[parse_qs(urlsplit(url).query)['build'][0] for url in requested.values()]
+        assert len(tokens[0])==64 and tokens[0]==tokens[1],f'Unmatched build cache tokens: {requested}'
         state=page.evaluate('({frame:Module._galaga_get_frame(),stage:Module._galaga_get_stage(),shots:Module._galaga_get_shots(),audio:testAudioContexts.map(c=>c.state)})')
         assert 'running' in state['audio'],f'Browser audio context is not running: {state}'
         page.set_viewport_size({'width':2560,'height':1080})

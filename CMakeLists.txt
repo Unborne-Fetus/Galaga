@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.3.2 LANGUAGES C)
+project(GalagaNative VERSION 0.3.3 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -70,6 +70,12 @@ if(GALAGA_BUILD_PLAYER)
   if(EMSCRIPTEN)
     set_target_properties(galaga PROPERTIES SUFFIX ".js")
     configure_file(native/web/index.html "${CMAKE_CURRENT_BINARY_DIR}/index.html" COPYONLY)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_custom_target(galaga_web_stamp ALL
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/native/tools/stamp_web_build.py" "${CMAKE_CURRENT_BINARY_DIR}"
+      DEPENDS galaga
+      BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/galaga-build.json"
+      VERBATIM)
     target_link_options(galaga PRIVATE -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1
       -sASYNCIFY_STACK_SIZE=65536
       "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input','_galaga_web_resize','_galaga_get_view','_galaga_get_rendered_frames']"

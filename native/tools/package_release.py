@@ -19,12 +19,12 @@ def main():
         'Linux builds require SDL2 (Debian/Ubuntu: libsdl2-2.0-0).\n\n'
         'Enter: start (adds a credit automatically)\nLeft/Right or A/D: move\n'
         'Space or J: fire\nX: hold for autofire\n5: insert a credit\n'
-        'P: pause\nM: mute\nF11: fullscreen\nEsc: close\n\n'
+        'Esc or P: pause menu\nUp/Down and Enter: select menu items\nTab: switch camera\nM: mute\nF11: fullscreen\n\n'
         'Game code is recovered C, compiled for your CPU. There is no CPU emulator.\n'
         'Startup and scripted gameplay, decoded graphics and generated PCM audio are tested.\n'
         'Full arcade timing/parity, all stages and capture/rescue remain under validation.\n'
         'The HUD high score lasts for the running session; initials entry and persistent scores are unfinished.\n\n'
-        'Source, changes and newer builds: https://github.com/Unborne-Fetus/Galaga\n')
+        'Check for Updates in the pause menu or visit https://github.com/Unborne-Fetus/Galaga/releases\n')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(args.output,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
         archive.write(exe,exe.name)

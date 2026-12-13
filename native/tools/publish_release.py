@@ -19,7 +19,7 @@ def api(path):
 def validate(data,kind):
     with zipfile.ZipFile(io.BytesIO(data)) as package:
         names=set(package.namelist())
-        required={'index.html','galaga.js','galaga.wasm','NOTICES.md'} if kind=='Web' else {
+        required={'index.html','galaga.js','galaga.wasm','galaga-build.json','NOTICES.md'} if kind=='Web' else {
             'galaga.exe' if kind=='Windows' else 'galaga','README.txt','NOTICES.md',
             'provenance/steam-data.json','provenance/recovered-code.json'}
         if not required<=names: raise ValueError(f'Missing {kind} package files')
@@ -37,6 +37,13 @@ def validate(data,kind):
             if exe[:5]!=b'\x7fELF\x02': raise ValueError('The Linux player is not a 64-bit ELF executable')
         elif package.read('galaga.wasm')[:8]!=b'\0asm\x01\0\0\0':
             raise ValueError('The browser game is not valid WebAssembly')
+        if kind=='Web':
+            identity=hashlib.sha256()
+            for name in ('galaga.js','galaga.wasm'):
+                identity.update(hashlib.sha256(package.read(name)).digest())
+            manifest=json.loads(package.read('galaga-build.json'))
+            if manifest!={'build':identity.hexdigest()}:
+                raise ValueError('Browser package cache identity does not match both runtime files')
 
 def main():
     repo=os.environ['GITHUB_REPOSITORY']
