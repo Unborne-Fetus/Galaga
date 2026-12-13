@@ -44,3 +44,13 @@ godot --headless --path . --script tests/arcade_archive_smoke.gd -- /path/to/gal
 
 It does not execute arcade program chips or compare emulator frames.
 See [Arcade parity](docs/arcade-parity.md).
+
+## Desktop builds and releases
+
+[Galaga desktop release](https://github.com/Unborne-Fetus/Galaga/actions/workflows/release.yml)
+builds x86-64 Windows and Linux ZIPs on pushes to `main` or when run
+manually. Get both ZIPs from the run's **Galaga-Desktop-Packages** artifact.
+A push of a version tag such as `v0.1.0` pointing to a commit on `main`
+also publishes an unofficial GitHub prerelease after checks pass.
+No release is created for ordinary commits or manual runs. Packages
+contain the executable, its matching PCK and setup instructions, not ROMs.

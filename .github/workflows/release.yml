@@ -1,0 +1,111 @@
+name: Galaga desktop release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galaga-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: '4.7.2'
+  GODOT_ZIP_SHA: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+  GODOT_TEMPLATES_SHA: f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and desktop export templates
+        id: godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot-desktop
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: galaga-godot-desktop-${{ runner.os }}-${{ env.GODOT_ZIP_SHA }}-${{ env.GODOT_TEMPLATES_SHA }}
+      - name: Install official Godot editor and matching templates
+        if: steps.godot.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          prefix="Godot_v${GODOT_VERSION}-stable"
+          dir="$RUNNER_TEMP/godot-desktop"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir" "$templates"
+          curl --fail --retry 3 --location --silent --show-error "$base/${prefix}_linux.x86_64.zip" -o "$RUNNER_TEMP/editor.zip"
+          curl --fail --retry 3 --location --silent --show-error "$base/${prefix}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          printf '%s  %s\n' "$GODOT_ZIP_SHA" "$RUNNER_TEMP/editor.zip" "$GODOT_TEMPLATES_SHA" "$RUNNER_TEMP/templates.tpz" | sha256sum --check -
+          unzip -j "$RUNNER_TEMP/editor.zip" -d "$dir"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/linux_release.x86_64' 'templates/windows_release_x86_64.exe' 'templates/version.txt' -d "$templates"
+          chmod +x "$dir/${prefix}_linux.x86_64"
+      - name: Test and export Windows and Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/godot-desktop/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          "$engine" --version
+          GODOT="$engine" bash tests/check.sh
+          export_root="$RUNNER_TEMP/galaga-export"
+          mkdir -p "$export_root/windows" "$export_root/linux"
+          "$engine" --headless --path . --import
+          "$engine" --headless --path . --export-release 'Windows Desktop' "$export_root/windows/Galaga.exe"
+          "$engine" --headless --path . --export-release Linux "$export_root/linux/Galaga.x86_64"
+          python3 tools/package_release.py "$export_root" "$RUNNER_TEMP/galaga-release" docs/desktop-build.txt
+          test_dir="$(mktemp -d)"
+          unzip -q "$RUNNER_TEMP/galaga-release/Galaga-Linux-x86_64.zip" -d "$test_dir"
+          (
+            cd "$test_dir"
+            export XDG_DATA_HOME="$test_dir/user-data" XDG_CONFIG_HOME="$test_dir/config"
+            for mode in graphics-smoke cabinet-smoke smoke; do
+              timeout 35 ./Galaga.x86_64 --headless -- "--$mode" > "$mode.log" 2>&1
+              cat "$mode.log"
+              grep -q 'PASS:' "$mode.log"
+              if grep -qE '^(SCRIPT )?ERROR:' "$mode.log"; then exit 1; fi
+            done
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Desktop-Packages
+          path: ${{ runner.temp }}/galaga-release/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Galaga-Desktop-Packages
+          path: release-assets
+      - name: Publish only a version tag from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          git merge-base --is-ancestor "$TAG^{commit}" origin/main
+          (cd release-assets && sha256sum --check SHA256SUMS.txt)
+          gh release create "$TAG" --verify-tag --prerelease \
+            --title "Galaga $TAG" \
+            --notes "Unofficial preview for Windows and Linux. No arcade ROMs are included. Select your own Namco Rev. B arcade ZIP at launch." \
+            release-assets/Galaga-Windows-x86_64.zip release-assets/Galaga-Linux-x86_64.zip release-assets/SHA256SUMS.txt
