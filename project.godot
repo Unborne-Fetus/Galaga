@@ -1,0 +1,22 @@
+config_version=5
+
+[application]
+config/name="Galaga 3D Study"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+window/size/viewport_width=560
+window/size/viewport_height=720
+window/size/window_width_override=560
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[physics]
+common/physics_ticks_per_second=60
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.014,0.021,0.05,1)
+anti_aliasing/quality/msaa_3d=1
