@@ -11,7 +11,8 @@ This is an engine-port work in progress, not yet a verified identical port.
 2. Choose **Open Galaga ZIP** and select your own Namco arcade graphics ROM
    archive. The importer checks six exact graphics/PROM files against the
    Namco rev. B catalog. It never runs the ROM's executable code.
-3. Press **Enter** to start, use **Left/Right** to move and **Space** to fire.
+3. Press **Enter** or controller **Start** to start. Use **Left/Right**
+   and **Space**, or the controller's D-pad/stick and **A**.
    **Esc** ends the current run. There is no alternate camera key.
 
 No ROM, decoded sprite sheet, or original audio is distributed here. The
@@ -21,13 +22,17 @@ For supported chip names, see [ArcadeGraphics.gd](ArcadeGraphics.gd).
 ## Verify
 
 ```sh
+bash tests/check.sh        # All three checks; fails on runtime errors.
 godot --headless --path . -- --graphics-smoke
+godot --headless --path . -- --cabinet-smoke
 godot --headless --path . -- --smoke
 godot --headless --path . -- --stage1-trace
 ```
 
 The graphics check uses synthetic data to test chip layout, color conversion,
-transparent pixels, native raster, file rejection and the render path. Game
-tests cover movement, scoring, tractor capture, rescue, dual fire and
-Challenging Stage results. No actual-ROM visual comparison is claimed.
+transparent pixels, native raster, stage badges and rejection of invalid
+downloads, console ROMs, and incorrect chip contents. The cabinet test
+covers start, ready, game over, results, restart, and dual-fighter shot slots.
+The gameplay test covers scoring, capture/rescue, and Challenging Stages.
+No actual-ROM visual comparison is claimed.
 See [Arcade parity](docs/arcade-parity.md).

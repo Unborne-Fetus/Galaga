@@ -9,10 +9,17 @@ const PINK := Color("#ff678b")
 const VIOLET := Color("#9a85ff")
 const METAL := Color("#22618c")
 const PLAYER_Z := 8.7
-const WIDTH := 8.8
+const WORLD_PER_PIXEL := 1.46 / 16.0
+const WIDTH := 104.0 * WORLD_PER_PIXEL
+const DOUBLE_SPACING := 15.0 * WORLD_PER_PIXEL
 # Namco arcade raster: 384 x 264 clocks at 18.432 MHz / 3.
 const FRAME_SECONDS := (384.0 * 264.0) / 6144000.0
 # Bottom two rows: 20 bees. Middle two: 16 butterflies. Top: 4 bosses.
+# Presentation intervals: not claimed to be original board frame counts.
+const INTRO_FRAMES := 90
+const READY_FRAMES := 72
+const GAME_OVER_FRAMES := 96
+const RESULTS_FRAMES := 300
 const ROW_SIZE := [4, 8, 8, 10, 10]
 const ROW_PIXEL_Y := [44,60,72,84,96]
 const STANDBY_POINTS := [150, 80, 50]
@@ -35,6 +42,7 @@ var rescue_origin := Vector3.ZERO
 var escaping := false
 var dual := false
 var challenge_hits := 0
+var challenge_group_hits := [0,0,0,0,0]
 var challenge_total := 0
 var challenge_result := -1.0
 var challenge_intro := 0.0
@@ -63,12 +71,17 @@ var lives := 3
 var wave := 1
 var best := 20000
 var previous_input := 0
+var step_latch := false
 var safe := 0.0
 var playing := false
 var clear_time := 0.0
 var flat_view := true
 var touch_mask := 0
 var materials: Dictionary = {}
+const CabinetPhase = preload("res://ArcadeCabinetPhase.gd").Phase
+var cabinet_phase := CabinetPhase.IDLE
+var phase_frames := 0
+var cabinet_frames := 0
 var audio: Dictionary = {}
 var sound_nodes: Array[AudioStreamPlayer] = []
 var sound_index := 0
@@ -80,6 +93,8 @@ func _ready() -> void:
 		call_deferred("smoke")
 	elif "--stage1-trace" in OS.get_cmdline_user_args():
 		call_deferred("trace_stage1")
+	elif "--cabinet-smoke" in OS.get_cmdline_user_args():
+		call_deferred("smoke_cabinet")
 	elif "--graphics-smoke" in OS.get_cmdline_user_args():
 		call_deferred("smoke_graphics")
 	else:
@@ -87,7 +102,7 @@ func _ready() -> void:
 		# No invented soundtrack in the original-graphics mode.
 		show_intermission("GALAGA", "Push start button")
 
-func install_arcade_display() -> void:
+func install_arcade_display(remembered: bool = true) -> void:
 	get_viewport().disable_3d = true
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -138,7 +153,7 @@ func install_arcade_display() -> void:
 	select.pressed.connect(func(): dialog.popup_centered_ratio(0.7))
 	dialog.file_selected.connect(open_arcade_archive)
 	var settings := ConfigFile.new()
-	if settings.load("user://arcade-graphics.cfg")==OK:
+	if remembered and settings.load("user://arcade-graphics.cfg")==OK:
 		var recent := str(settings.get_value("graphics","archive",""))
 		if not recent.is_empty() and FileAccess.file_exists(recent):
 			open_arcade_archive(recent)
@@ -154,7 +169,7 @@ func open_arcade_archive(path: String) -> void:
 	settings.save("user://arcade-graphics.cfg")
 
 func smoke_graphics() -> void:
-	install_arcade_display()
+	install_arcade_display(false)
 	assert(get_viewport().disable_3d and arcade.get_viewport().size==Vector2i(224,288))
 	assert(arcade.stars.size()==256 and not arcade.loaded)
 	assert(not arcade.load_archive("res://missing.zip").is_empty())
@@ -169,7 +184,30 @@ func smoke_graphics() -> void:
 	assert(ArcadeRenderer.decode_color(255)==Color.WHITE)
 	assert(ArcadeRenderer.digest("abc".to_utf8_buffer())=="a9993e364706816aba3e25717850c26c9cd0d89d")
 	assert(ArcadeRenderer.screen_point(Vector3(0,0,PLAYER_Z))==Vector2(112,265))
-	assert(not arcade.load_archive("res://.gitignore").is_empty())
+	var path := "user://arcade-import-smoke.zip"
+	var fake_download := FileAccess.open(path,FileAccess.WRITE)
+	assert(fake_download != null)
+	fake_download.store_string("Download failed")
+	fake_download.close()
+	assert(arcade.load_archive(path).contains("not a ZIP"))
+	var zip := ZIPPacker.new()
+	assert(zip.open(path)==OK and zip.start_file("Galaga (Europe).nes")==OK)
+	assert(zip.write_file(PackedByteArray([78,69,83,26]))==OK and zip.close_file()==OK and zip.close()==OK)
+	assert(arcade.load_archive(path).contains("console ROM"))
+	assert(zip.open(path)==OK and zip.start_file("roms/gg1_9.4l")==OK)
+	assert(zip.write_file(fixture)==OK and zip.close_file()==OK and zip.close()==OK)
+	assert(arcade.load_archive(path).contains("Missing original graphics chip"))
+	assert(zip.open(path)==OK)
+	for name in ArcadeRenderer.FILES:
+		assert(zip.start_file("roms/"+name)==OK)
+		assert(zip.write_file(fixture.slice(0,ArcadeRenderer.FILES[name][0]))==OK and zip.close_file()==OK)
+	assert(zip.close()==OK)
+	assert(arcade.load_archive(path).contains("does not match") and not arcade.loaded)
+	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(path))==OK)
+	assert(ArcadeRenderer.stage_tokens(4)==[0x36,0x36,0x36,0x36])
+	assert(ArcadeRenderer.stage_tokens(9)==[0x38,0x36,0x36,0x36,0x36])
+	assert(ArcadeRenderer.stage_tokens(40)==[0x42,0x44,0x3a,0x3c])
+	assert(ArcadeRenderer.stage_tokens(195)==[0x46,0x48,0x46,0x48,0x46,0x48,0x42,0x44,0x3a,0x3c,0x38])
 	arcade.sprites = fixture
 	arcade.chars = fixture.slice(0,4096)
 	arcade.sprite_lut.resize(256)
@@ -456,15 +494,26 @@ func sound(name: String) -> void:
 	p.stream = audio[name]
 	p.play()
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	var wants_start := false
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ENTER and not playing and is_instance_valid(arcade) and arcade.loaded:
-			start_run()
+		wants_start = event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER
 		if event.physical_keycode == KEY_ESCAPE and playing:
 			playing = false
+			cabinet_phase = CabinetPhase.IDLE
+			phase_frames = 0
+			ship.hide()
+			wingman.hide()
+			beam.hide()
+			prisoner.hide()
 			show_intermission("SORTIE ENDED","Press ENTER to start a fresh run")
+	elif event is InputEventJoypadButton and event.pressed:
+		wants_start = event.button_index == JOY_BUTTON_START
+	if wants_start and cabinet_phase == CabinetPhase.IDLE and is_instance_valid(arcade) and arcade.loaded:
+		start_run(true)
+		get_viewport().set_input_as_handled()
 
-func start_run() -> void:
+func start_run(show_intro: bool = false) -> void:
 	for n in actors.get_children(): n.queue_free()
 	foes.clear()
 	shots.clear()
@@ -472,6 +521,9 @@ func start_run() -> void:
 	sparks.clear()
 	arcade_bursts.clear()
 	t = 0
+	cabinet_frames = 0
+	cabinet_phase = CabinetPhase.INTRO if show_intro else CabinetPhase.PLAY
+	phase_frames = INTRO_FRAMES if show_intro else 0
 	frame_debt = 0
 	x = 0
 	wave = 1
@@ -485,6 +537,7 @@ func start_run() -> void:
 	capture_time = 0
 	rescue_time = 0
 	challenge_hits = 0
+	challenge_group_hits = [0,0,0,0,0]
 	challenge_total = 0
 	challenge_result = -1
 	challenge_intro = 0
@@ -496,8 +549,9 @@ func start_run() -> void:
 	wingman.hide()
 	beam.hide()
 	previous_input = 0
+	step_latch = false
 	safe = 0
-	ship.visible = true
+	ship.visible = not show_intro
 	ship.position.x = 0
 	playing = true
 	center_panel.hide()
@@ -514,6 +568,7 @@ func spawn_wave() -> void:
 	challenge_result = -1
 	challenge_intro = 0
 	challenge_hits = 0
+	challenge_group_hits = [0,0,0,0,0]
 	challenge_total = 0
 	if is_challenge():
 		spawn_challenge()
@@ -592,6 +647,16 @@ func update_challenge() -> void:
 		start_button.hide()
 		center_panel.show()
 
+static func convoy_bonus(stage: int) -> int:
+	return [1000,1500,2000,3000][mini(3,stage/8)]
+
+func record_challenge_hit(group: int) -> void:
+	challenge_hits += 1
+	challenge_total += 1
+	challenge_group_hits[group] += 1
+	if challenge_group_hits[group]==8:
+		add_points(convoy_bonus(wave))
+
 static func challenge_bonus(hit_count: int) -> int:
 	return 10000 if hit_count==40 else 100*hit_count
 
@@ -613,11 +678,55 @@ func key_mask() -> int:
 	return mask
 
 func _physics_process(dt: float) -> void:
-	if not playing: return
+	if not is_instance_valid(arcade) or not arcade.loaded: return
 	frame_debt += minf(dt,0.1)
-	while frame_debt >= FRAME_SECONDS and playing:
+	while frame_debt >= FRAME_SECONDS:
 		frame_debt -= FRAME_SECONDS
-		simulate(FRAME_SECONDS,key_mask())
+		tick_cabinet(key_mask())
+
+func tick_cabinet(mask: int) -> void:
+	cabinet_frames += 1
+	if cabinet_phase == CabinetPhase.PLAY:
+		simulate(FRAME_SECONDS,mask)
+	elif phase_frames > 0:
+		phase_frames -= 1
+		if phase_frames == 0:
+			match cabinet_phase:
+				CabinetPhase.INTRO, CabinetPhase.READY:
+					cabinet_phase = CabinetPhase.PLAY
+					# A held button cannot fire before gameplay resumes.
+					previous_input = mask
+					ship.show()
+				CabinetPhase.GAME_OVER:
+					cabinet_phase = CabinetPhase.RESULTS
+					phase_frames = RESULTS_FRAMES
+				CabinetPhase.RESULTS:
+					cabinet_phase = CabinetPhase.IDLE
+
+func begin_ready() -> void:
+	if not playing: return
+	cabinet_phase = CabinetPhase.READY
+	phase_frames = READY_FRAMES
+	ship.hide()
+	for shot in shots: shot.node.queue_free()
+	shots.clear()
+	for b in bolts: b.node.queue_free()
+	bolts.clear()
+
+func hit_ratio_tenths() -> int:
+	return 0 if shots_fired==0 else roundi(float(hits_landed)*1000.0/float(shots_fired))
+
+func expire_hit_volley(index: int) -> void:
+	var id: int = shots[index].get("volley",-1)
+	for j in range(shots.size()-1,-1,-1):
+		if j==index or (id>=0 and shots[j].get("volley",-1)==id):
+			shots[j].node.queue_free()
+			shots.remove_at(j)
+
+func active_volleys() -> int:
+	var ids := {}
+	for shot in shots: ids[shot.get("volley",-1)] = true
+	return ids.size()
 
 func simulate(dt: float, mask: int) -> void:
 	t += dt
@@ -638,20 +747,27 @@ func simulate(dt: float, mask: int) -> void:
 	var capturing := capture_time>0.0
 	if capturing:
 		move = 0
-	x = clampf(x+float(move)*11.8*dt,-WIDTH,WIDTH-(1.05 if dual else 0.0))
+	if move == 0:
+		step_latch = false
+	else:
+		step_latch = not step_latch
+		var dx := float(move)*(1.0 if step_latch else 2.0)
+		x = clampf(x+dx*WORLD_PER_PIXEL,-WIDTH,87.0*WORLD_PER_PIXEL if dual else WIDTH)
 	angle = lerpf(angle,-float(move)*0.29,minf(1.0,dt*14.0))
 	ship.position.x = x
 	ship.rotation.z = angle
 	safe = maxf(0,safe-dt)
 	ship.visible = not capturing and (safe == 0 or int(safe*14)%2==0)
 	wingman.visible = dual and ship.visible
-	wingman.position = ship.position+Vector3(1.05,0,0)
+	wingman.position = ship.position+Vector3(DOUBLE_SPACING,0,0)
 	wingman.rotation.z = ship.rotation.z
-	if not capturing and (mask&4) and not (previous_input&4) and shots.size()<2:
+	if not capturing and (mask&4) and not (previous_input&4) and active_volleys()<2:
+		# The board has two rocket slots. A paired rocket uses one slot and
+		# increments the shot counter once, even though it draws two missiles.
+		shots_fired += 1
 		for side in (2 if dual else 1):
-			var shot := box(actors,Vector3(x+float(side)*1.05,0.2,PLAYER_Z-0.75),Vector3(0.10,0.1,0.65),MINT,1.3)
-			shots.append({"node":shot})
-			shots_fired += 1
+			var shot := box(actors,Vector3(x+float(side)*DOUBLE_SPACING,0.2,PLAYER_Z-0.75),Vector3(0.10,0.1,0.65),MINT,1.3)
+			shots.append({"node":shot,"volley":shots_fired})
 		sound("shot")
 	previous_input = mask
 	if is_challenge():
@@ -662,6 +778,7 @@ func simulate(dt: float, mask: int) -> void:
 		update_escorts()
 		update_capture(dt)
 	for p in range(shots.size()-1,-1,-1):
+		if p>=shots.size(): continue
 		var shot: Node3D = shots[p].node
 		shot.position.z -= 27.0*dt
 		if shot.position.z < -13:
@@ -669,8 +786,7 @@ func simulate(dt: float, mask: int) -> void:
 			shots.remove_at(p)
 			continue
 		if not is_challenge() and check_prisoner_hit(shot.position):
-			shot.queue_free()
-			shots.remove_at(p)
+			expire_hit_volley(p)
 			continue
 		for j in range(foes.size()-1,-1,-1):
 			var e: Dictionary = foes[j]
@@ -681,8 +797,7 @@ func simulate(dt: float, mask: int) -> void:
 				burst(n.position,e.color,6 if e.hp==0 else 3)
 				if e.hp == 0:
 					if is_challenge():
-						challenge_hits += 1
-						challenge_total += 1
+						record_challenge_hit(int(e.id)/8)
 					else:
 						add_points(hit_value(e.kind,e.dive or not e.get("settled",false), int(e.get("escorts",0))))
 						on_enemy_defeated(e)
@@ -692,15 +807,18 @@ func simulate(dt: float, mask: int) -> void:
 					for mesh in n.get_children():
 						mesh.material_override = material(BLUE,0.24)
 				sound("hit")
-				shot.queue_free()
-				shots.remove_at(p)
+				expire_hit_volley(p)
 				break
 	for j in range(bolts.size()-1,-1,-1):
 		var b: Dictionary = bolts[j]
 		var n: Node3D = b.node
 		n.position += b.velocity*dt
 		if safe == 0 and not capturing and (near_ship(n.position,0.58,0.46) or near_wingman(n.position,0.58,0.46)):
-			lose_ship(n.position.x)
+			# Consume a projectile even if it only takes one half of a dual fighter.
+			var hit_x := n.position.x
+			n.queue_free()
+			bolts.remove_at(j)
+			lose_ship(hit_x)
 			break
 		if n.position.z>12 or absf(n.position.x)>11:
 			n.queue_free()
@@ -797,13 +915,13 @@ func update_escorts() -> void:
 func update_capture(dt: float) -> void:
 	if rescue_time>0:
 		rescue_time = maxf(0,rescue_time-dt)
-		var goal := Vector3(x+1.05,0,PLAYER_Z)
+		var goal := Vector3(x+DOUBLE_SPACING,0,PLAYER_Z)
 		prisoner.position = rescue_origin.lerp(goal,smoothstep(0,1,1.0-rescue_time/0.85))
 		if rescue_time==0:
 			dual = true
 			prisoner.hide()
 			wingman.show()
-			x = minf(x,WIDTH-1.05)
+			x = minf(x,87.0*WORLD_PER_PIXEL)
 			safe = maxf(safe,0.55)
 		return
 	if escaping:
@@ -823,6 +941,7 @@ func update_capture(dt: float) -> void:
 				lives -= 1
 				x = 0.0
 				safe = 1.45
+				begin_ready()
 				refresh_hud()
 		else:
 			prisoner.position = target
@@ -913,14 +1032,14 @@ func near_ship(p: Vector3, dx: float, dz: float) -> bool:
 	return absf(p.x-x)<dx and absf(p.z-PLAYER_Z)<dz
 
 func near_wingman(p: Vector3, dx: float, dz: float) -> bool:
-	return dual and absf(p.x-x-1.05)<dx and absf(p.z-PLAYER_Z)<dz
+	return dual and absf(p.x-x-DOUBLE_SPACING)<dx and absf(p.z-PLAYER_Z)<dz
 
 func lose_ship(hit_x: float = -100.0) -> void:
 	if dual:
 		dual = false
 		wingman.hide()
-		burst(Vector3(x if absf(hit_x-x)<absf(hit_x-x-1.05) else x+1.05,0,PLAYER_Z),BLUE,9)
-		if absf(hit_x-x)<absf(hit_x-x-1.05): x += 1.05
+		burst(Vector3(x if absf(hit_x-x)<absf(hit_x-x-DOUBLE_SPACING) else x+DOUBLE_SPACING,0,PLAYER_Z),BLUE,9)
+		if absf(hit_x-x)<absf(hit_x-x-DOUBLE_SPACING): x += DOUBLE_SPACING
 		safe = 0.45
 		return
 	lives -= 1
@@ -933,8 +1052,14 @@ func lose_ship(hit_x: float = -100.0) -> void:
 	if lives<=0:
 		playing = false
 		ship.hide()
-		var ratio := 0.0 if shots_fired==0 else float(hits_landed)*100.0/float(shots_fired)
-		show_intermission("GAME OVER","%d points  /  Hit ratio %.1f%%" % [score,ratio])
+		wingman.hide()
+		beam.hide()
+		prisoner.hide()
+		cabinet_phase = CabinetPhase.GAME_OVER
+		phase_frames = GAME_OVER_FRAMES
+		show_intermission("GAME OVER","%d points  /  Hit ratio %.1f%%" % [score,float(hit_ratio_tenths())/10.0])
+	else:
+		begin_ready()
 
 func burst(at: Vector3, tint: Color, count: int) -> void:
 	if is_instance_valid(arcade):
@@ -1027,8 +1152,8 @@ func smoke_arcade_rules() -> void:
 	assert(dual and wingman.visible and lives==2)
 	simulate(FRAME_SECONDS,4)
 	assert(shots.size()==2)
-	assert(is_equal_approx(shots[1].node.position.x-shots[0].node.position.x,1.05))
-	lose_ship(x+1.05)
+	assert(is_equal_approx(shots[1].node.position.x-shots[0].node.position.x,DOUBLE_SPACING))
+	lose_ship(x+DOUBLE_SPACING)
 	assert(not dual and lives==2)
 	start_run()
 	add_points(20000)
@@ -1067,10 +1192,87 @@ func smoke_arcade_rules() -> void:
 	advance_wave()
 	for e in foes: e.node.queue_free()
 	foes.clear()
-	challenge_hits = 40
-	challenge_total = 40
+	assert(convoy_bonus(3)==1000 and convoy_bonus(7)==1000 and convoy_bonus(11)==1500)
+	assert(convoy_bonus(19)==2000 and convoy_bonus(27)==3000 and convoy_bonus(39)==3000)
+	for group in 5:
+		for hit_index in 8:
+			record_challenge_hit(group)
+		assert(score==(group+1)*1000)
 	challenge_intro = 0.0
 	simulate(FRAME_SECONDS,0)
-	assert(score==10000 and center_title.text=="PERFECT" and challenge_result>0)
+	assert(score==15000 and center_title.text=="PERFECT" and challenge_result>0)
 	for i in 175: simulate(FRAME_SECONDS,0)
-	assert(wave==4 and score==10000 and not center_panel.visible)
+	assert(wave==4 and score==15000 and not center_panel.visible)
+
+func smoke_cabinet() -> void:
+	install_arcade_display(false)
+	assert(cabinet_phase == CabinetPhase.IDLE)
+	var start_event := InputEventKey.new()
+	start_event.physical_keycode = KEY_ENTER
+	start_event.pressed = true
+	_unhandled_input(start_event)
+	assert(cabinet_phase == CabinetPhase.IDLE)
+	arcade.chars.resize(4096)
+	arcade.sprites.resize(8192)
+	arcade.sprite_lut.resize(256)
+	arcade.char_lut.resize(256)
+	arcade.colors.resize(32)
+	arcade.loaded = true
+	arcade_loader.hide()
+	_unhandled_input(start_event)
+	assert(cabinet_phase == CabinetPhase.INTRO and not ship.visible)
+	for i in INTRO_FRAMES: tick_cabinet(4)
+	assert(cabinet_phase == CabinetPhase.PLAY and ship.visible and wave_time == 0.0)
+	tick_cabinet(4)
+	assert(shots.is_empty())
+	tick_cabinet(0)
+	tick_cabinet(4)
+	assert(shots.size()==1 and shots_fired==1)
+	lose_ship()
+	assert(cabinet_phase == CabinetPhase.READY and not ship.visible and shots.is_empty())
+	assert(ArcadeRenderer.glyph(".") == 0x2a and ArcadeRenderer.glyph("%") == 0x29)
+	var paused_time := wave_time
+	for i in READY_FRAMES: tick_cabinet(0)
+	assert(cabinet_phase == CabinetPhase.PLAY and ship.visible and wave_time==paused_time)
+	dual = true
+	for i in 3:
+		tick_cabinet(0)
+		tick_cabinet(4)
+	assert(shots.size()==4 and shots_fired==3 and active_volleys()==2)
+	shots[0].node.queue_free()
+	shots.remove_at(0)
+	tick_cabinet(0)
+	tick_cabinet(4)
+	assert(shots.size()==3 and shots_fired==3 and active_volleys()==2)
+	expire_hit_volley(1)
+	assert(shots.size()==1 and shots_fired==3 and active_volleys()==1)
+	var prior_x := x
+	tick_cabinet(2)
+	assert(is_equal_approx(x-prior_x,WORLD_PER_PIXEL))
+	tick_cabinet(2)
+	assert(is_equal_approx(x-prior_x,3.0*WORLD_PER_PIXEL))
+	safe = 0.0
+	var hit := box(actors,Vector3(x+DOUBLE_SPACING,0,PLAYER_Z),Vector3.ONE*0.1,PINK)
+	bolts.append({"node":hit,"velocity":Vector3.ZERO})
+	tick_cabinet(0)
+	assert(not dual and lives==2 and bolts.is_empty())
+	lose_ship()
+	lose_ship()
+	assert(cabinet_phase==CabinetPhase.GAME_OVER and not playing)
+	_unhandled_input(start_event)
+	assert(cabinet_phase==CabinetPhase.GAME_OVER)
+	hits_landed = 2
+	assert(hit_ratio_tenths()==667)
+	for i in GAME_OVER_FRAMES: tick_cabinet(0)
+	assert(cabinet_phase==CabinetPhase.RESULTS)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for i in RESULTS_FRAMES: tick_cabinet(0)
+	assert(cabinet_phase==CabinetPhase.IDLE)
+	var controller_start := InputEventJoypadButton.new()
+	controller_start.button_index = JOY_BUTTON_START
+	controller_start.pressed = true
+	_unhandled_input(controller_start)
+	assert(cabinet_phase==CabinetPhase.INTRO and lives==3 and shots_fired==0)
+	print("CABINET PASS: archive gate, keyboard/controller start, intro, ready, dual shot cap, game over, results, restart")
+	get_tree().quit()

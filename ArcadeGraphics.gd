@@ -1,6 +1,8 @@
 extends Node2D
 ## Native 224 x 288 sprite renderer. No ROMs or decoded art are bundled.
 
+const Cabinet = preload("res://ArcadeCabinetPhase.gd")
+
 const FILES := {
 	"gg1_9.4l": [4096,"62f1279a784ab2f8218c4137c7accda00e6a3490"],
 	"gg1_11.4d": [4096,"e697c180178cabd1d32483c5d8889a40633f7857"],
@@ -9,7 +11,6 @@ const FILES := {
 	"prom-4.2n": [256,"0281de86c236c88739297ff712e0a4f5c8bf8ab9"],
 	"prom-3.1c": [256,"cdd4bc1013f5c11984fdc4fd10e2d2e27120c1e5"],
 }
-const FRAME := 0.0165
 const VISIBLE := Vector2i(224,288)
 const FORMATIONS := [0x08,0x10,0x18]
 const RGB_RESISTORS := [1000.0,470.0,220.0]
@@ -59,17 +60,28 @@ static func pixel_pen(bytes: PackedByteArray, code: int, x: int, y: int, sprite:
 	return (read_bit(bytes,address)<<1)|read_bit(bytes,address+4)
 
 func load_archive(path: String) -> String:
+	var disk := FileAccess.open(path,FileAccess.READ)
+	if disk==null: return "Could not read the ZIP file."
+	if disk.get_length()<4 or disk.get_32()!=0x04034b50:
+		return "This is not a ZIP archive. Check that the download opens before selecting it."
+	disk.close()
 	var archive := ZIPReader.new()
-	if archive.open(path)!=OK: return "Could not open ZIP archive."
+	if archive.open(path)!=OK: return "ZIP archive is incomplete or unreadable."
 	var where: Dictionary = {}
+	var console_rom := false
 	for member in archive.get_files():
 		var name := member.get_file().to_lower()
+		if name.get_extension() in ["nes","sms","a26","a78","gg","sfc","gen","md"]:
+			console_rom = true
 		if FILES.has(name):
 			if where.has(name): return "Duplicate graphics file: "+name
 			where[name] = member
-	var chips: Dictionary = {}
+	if where.is_empty() and console_rom:
+		return "This ZIP contains a console ROM. Select the Namco arcade set instead."
 	for name in FILES:
 		if not where.has(name): return "Missing original graphics chip: "+name
+	var chips: Dictionary = {}
+	for name in FILES:
 		var data: PackedByteArray = archive.read_file(where[name])
 		if data.size()!=FILES[name][0] or digest(data)!=FILES[name][1]:
 			return "Chip does not match the original arcade dump: "+name
@@ -128,11 +140,20 @@ func draw_stars(frame: int) -> void:
 func tile(code: int, pal: int, at: Vector2) -> void:
 	draw_texture(texture_for(code,pal,false),at)
 
+static func glyph(character: String) -> int:
+	var n := character.unicode_at(0)
+	if n>=48 and n<=57: return n-48
+	if n>=65 and n<=90: return n-55
+	# Cabinet font glyphs, not ASCII positions.
+	match character:
+		".": return 0x2a
+		"-": return 0x26
+		"%": return 0x29
+		_: return 0x24
+
 func letters(line: String,pal: int,at: Vector2) -> void:
 	for i in line.length():
-		var n := line.unicode_at(i)
-		var ch := n-48 if n>=48 and n<=57 else n-55 if n>=65 and n<=90 else 0x24
-		tile(ch,pal,at+Vector2(i*8,0))
+		tile(glyph(line[i]),pal,at+Vector2(i*8,0))
 
 func center_line(line: String,pal: int,y: int) -> void:
 	letters(line,pal,Vector2(112-line.length()*4,y))
@@ -154,13 +175,31 @@ static func screen_point(p: Vector3) -> Vector2:
 	# Y is presentation-only; positions in the gameplay simulation remain unchanged.
 	return Vector2(roundf(112.0+p.x*(16.0/1.46)),roundf(154.51+p.z*12.7))
 
+static func stage_tokens(stage: int) -> Array[int]:
+	# Each entry is the top tile of one eight-pixel column. Ten, twenty,
+	# thirty and fifty use two columns; forty uses the thirty and ten tiles.
+	var tokens: Array[int] = []
+	for i in stage/50: tokens.append_array([0x46,0x48])
+	var remainder := stage%50
+	var tens := remainder/10
+	if tens==4:
+		tokens.append_array([0x42,0x44,0x3a,0x3c])
+	elif tens>0:
+		tokens.append_array([0x36+4*tens,0x38+4*tens])
+	var ones := remainder%10
+	if ones>=5:
+		tokens.append(0x38)
+		ones -= 5
+	for i in ones: tokens.append(0x36)
+	return tokens
+
 func _process(_dt: float) -> void:
 	if loaded: queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,224,288),Color.BLACK)
 	if not loaded or not is_instance_valid(game): return
-	var frame := int(round(game.t/FRAME))
+	var frame: int = game.cabinet_frames
 	draw_stars(frame)
 	letters("1UP",1,Vector2(24,0))
 	letters("HIGH SCORE",1,Vector2(72,0))
@@ -172,26 +211,44 @@ func _draw() -> void:
 		tile(0x4a,3,at+Vector2(8,0))
 		tile(0x4b,3,at+Vector2(0,8))
 		tile(0x4c,3,at+Vector2(8,8))
-	var flags := mini(game.wave,10)
-	if game.wave>=5 and game.wave<10:
-		tile(0x38,1,Vector2(216,272))
-		tile(0x39,1,Vector2(216,280))
-		flags -= 4
-	for i in flags:
-		if game.wave>=5 and game.wave<10 and i==0: continue
-		tile(0x36,2,Vector2(216-i*8,272))
-		tile(0x37,2,Vector2(216-i*8,280))
-	if not game.playing:
-		if game.lives==0:
-			center_line("GAME OVER",1,144)
-		else:
+	var tokens := stage_tokens(game.wave)
+	for i in tokens.size():
+		var code: int = tokens[i]
+		var col := 8*(28-tokens.size()+i)
+		var pal := 1 if ((code+2)&0x0c)==8 else 2
+		tile(code,pal,Vector2(col,272))
+		tile(code+1,pal,Vector2(col,280))
+	match game.cabinet_phase:
+		Cabinet.Phase.IDLE:
 			letters("PUSH START BUTTON",0,Vector2(48,104))
 			letters("1ST BONUS FOR   20000 PTS",5,Vector2(32,136))
 			letters("2ND BONUS FOR   70000 PTS",5,Vector2(32,160))
 			letters("AND FOR EVERY   70000 PTS",5,Vector2(32,184))
 			tile(0x2e,3,Vector2(48,232))
 			letters("1981 NAMCO LTD",3,Vector2(64,232))
-		return
+			return
+		Cabinet.Phase.INTRO:
+			if game.phase_frames > game.INTRO_FRAMES/2:
+				letters("PLAYER 1",0,Vector2(88,144))
+			else:
+				letters("STAGE 1",0,Vector2(80,144))
+			return
+		Cabinet.Phase.GAME_OVER:
+			letters("GAME OVER",0,Vector2(80,144))
+			return
+		Cabinet.Phase.RESULTS:
+			letters("-RESULTS-",4,Vector2(72,136))
+			letters("SHOTS FIRED",5,Vector2(32,160))
+			letters("NUMBER OF HITS",5,Vector2(32,184))
+			letters("HIT-MISS RATIO",3,Vector2(32,208))
+			var ratio: int = game.hit_ratio_tenths()
+			letters(str(game.shots_fired),5,Vector2(160,160))
+			letters(str(game.hits_landed),5,Vector2(160,184))
+			letters("%d.%d" % [ratio/10,ratio%10],3,Vector2(160,208))
+			letters("%",3,Vector2(200,208))
+			return
+		Cabinet.Phase.READY:
+			letters("READY",0,Vector2(80,144))
 	if game.challenge_result>=0:
 		center_line("CHALLENGING STAGE",1,112)
 		center_line("NUMBER OF HITS",3,136)

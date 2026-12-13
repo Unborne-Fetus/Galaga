@@ -24,7 +24,21 @@ reference lead, not included as a dependency.
 - Bonus fighter thresholds start at 20,000 and 70,000, then every 70,000.
 - Fixed gameplay frame of 16.5 ms (60.606... Hz), derived from the MAME
   board's 384 × 264 raster at 6.144 MHz, independent of display speed.
-- Per-run hit ratio, two-shot baseline, game over and restart.
+- Cabinet sequence: Player 1, Stage 1, Ready after a lost fighter, Game
+  Over, Results, and return to the start prompt. Exact message delays are
+  not yet measured. Results count a paired rocket as one shot, reflecting
+  the original two rocket slots, and round the hit ratio to one decimal.
+- Movement alternates one- and two-pixel steps at the fixed board tick.
+  A dual fighter uses the original 15-pixel spacing.
+- Stage badges compose ones, fives, tens, twenties, thirties, and fifties
+  using original tile IDs, with forty shown as thirty plus ten.
+- Cabinet layout and rocket/stage badge behavior cross-checked against
+  [the operator manual](https://www.arcade-museum.com/manuals-videogames/G/Galaga.pdf#page=15)
+  and the public Gyaraga reconstruction's
+  [tile-write table](https://github.com/neiderm/arcade/blob/master/galag/c_code/src/pe_string.c),
+  [stage badges](https://github.com/neiderm/arcade/blob/master/galag/c_code/src/gg1-2.c),
+  and [rocket logic](https://github.com/neiderm/arcade/blob/master/galag/c_code/src/gg1-2_1700.c).
+  Source references are not runtime dependencies.
 
 ## Remaining parity gaps
 - Exact entry group membership, path coordinates, fire frame/latency,
@@ -36,7 +50,7 @@ reference lead, not included as a dependency.
   players, high-score initials and original sound/visual matching remain
   unfinished. Classic assets are not distributed.
 - Imported sprite, PROM, and character decoding are tested with synthetic data, not actual-ROM captures.
-  The ready screen/HUD, starfield latch changes, sprite animation frames, beam effect and sound still need original hardware comparison.
+  Cabinet screen timing, HUD, starfield latch changes, sprite animation frames, beam effect and sound still need original hardware comparison.
   Audio is not wired into Arcade mode.
 - Never label the build with a parity percentage without defined acceptance
   criteria and a trusted original reference.
