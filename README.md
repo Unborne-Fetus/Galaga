@@ -22,6 +22,11 @@ The previous Godot recreation is preserved in
 
 ## Play and controls
 
+[Download Windows ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Windows.zip)
+· [Download Linux ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Linux.zip)
+· [Download browser build](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Web.zip)
+· [Release notes](https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v0.2.0-alpha1)
+
 [Native builds on main](https://github.com/Unborne-Fetus/Galaga/actions/workflows/native.yml)
 produce Windows, Linux and browser packages. Extract the entire desktop ZIP
 and run `galaga.exe` on Windows or `galaga` on Linux. The graphics and waveforms
@@ -83,6 +88,12 @@ cp native/web/index.html build/web/index.html
 Serve `index.html`, `galaga.js` and `galaga.wasm` together over HTTP. The build
 uses Asyncify to preserve the recovered C task flow while yielding to the
 browser between frames.
+
+The browser check exercises the compiled game in Chromium, including movement,
+firing, pause/resume, a running audio context, pointer controls and portrait
+layout at desktop and mobile sizes. Install `native/tests/requirements-web.txt`
+and run `python native/tests/browser_smoke.py http://localhost:3000` against
+your local server to repeat it.
 
 ## Verify or reproduce the extracted data
 
