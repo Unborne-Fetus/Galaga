@@ -58,7 +58,30 @@ def main():
         page.wait_for_function('(before)=>Module._galaga_get_view()!=before',arg=view,timeout=2000)
         page.locator('#pause-mute').click()
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
-        assert page.get_by_role('dialog').get_by_role('link',name='Check for updates').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases'
+        page.evaluate("""() => {
+          const actual=window.fetch;
+          window.fetch=(url,params)=>String(url).includes('api.github.com/repos/Unborne-Fetus/Galaga/releases')
+            ?new Promise((resolve,reject)=>{window.finishCheck=(reply)=>reply
+              ?resolve(new Response(JSON.stringify(reply),{status:200})):reject(new TypeError('offline'));})
+            :actual(url,params);
+        }""")
+        check=page.get_by_role('button',name='Check for updates',exact=True)
+        status=page.locator('#update-status')
+        check.click()
+        assert status.inner_text()=='Checking for updates…'
+        page.evaluate("""window.finishCheck([{tag_name:'v99.0.0'},
+          {tag_name:'native-v90.0.0',draft:true},{tag_name:'native-v42.0.1-rc.10'}])""")
+        page.get_by_text('Update available: v42.0.1-rc.10').wait_for()
+        assert page.get_by_role('link',name='Open release page').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v42.0.1-rc.10'
+        check.click()
+        page.evaluate("window.finishCheck([{tag_name:'native-v0.0.1'}])")
+        page.get_by_text('You’re up to date.').wait_for()
+        check.click()
+        page.evaluate("window.finishCheck([{tag_name:'v99.0.0'}])")
+        page.get_by_text('No native release found.').wait_for()
+        check.click()
+        page.evaluate("window.finishCheck(null)")
+        page.get_by_text('Could not check for updates. Try again.').wait_for()
         page.get_by_role('button',name='Resume',exact=True).click()
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
         page.get_by_role('dialog',name='Paused').wait_for(state='hidden')

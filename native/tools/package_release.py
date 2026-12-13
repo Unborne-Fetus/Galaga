@@ -24,7 +24,7 @@ def main():
         'Startup and scripted gameplay, decoded graphics and generated PCM audio are tested.\n'
         'Full arcade timing/parity, all stages and capture/rescue remain under validation.\n'
         'The HUD high score lasts for the running session; initials entry and persistent scores are unfinished.\n\n'
-        'Check for Updates in the pause menu or visit https://github.com/Unborne-Fetus/Galaga/releases\n')
+        'Check for Updates in the pause menu for availability, or visit https://github.com/Unborne-Fetus/Galaga/releases\n')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(args.output,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
         archive.write(exe,exe.name)

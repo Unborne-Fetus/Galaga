@@ -22,7 +22,7 @@ jobs:
         if: runner.os == 'Windows'
       - name: Install Linux SDL development files
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
       - name: Verify the reviewed extracted data
         run: python -m unittest discover -s native/tests -p 'test_*.py'
       - name: Configure desktop player

@@ -42,7 +42,7 @@ def validate(data,kind):
             for name in ('galaga.js','galaga.wasm'):
                 identity.update(hashlib.sha256(package.read(name)).digest())
             manifest=json.loads(package.read('galaga-build.json'))
-            if manifest!={'build':identity.hexdigest()}:
+            if not isinstance(manifest,dict) or set(manifest)!={'build','version'} or manifest['build']!=identity.hexdigest() or not isinstance(manifest['version'],str) or not re.fullmatch(r'(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}',manifest['version']):
                 raise ValueError('Browser package cache identity does not match both runtime files')
 
 def main():

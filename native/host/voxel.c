@@ -135,37 +135,51 @@ static void pixel_layer(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h
         box(v,(float)(x+ix),(float)(y+iy),0.f,1.f,1.f,1.f,c,mask(p,ix,iy,w,h));
     }
 }
-/* The top sprite remains a horizontal deck. Add an actual forward prow,
-   canopy and swept wing sections so a zero-pitch camera sees the nose, not
-   an overhead image rotated like a sign. All hull blocks remain unit cubes. */
-static void ship_hull(GalagaVoxel *v,const uint32_t *sprite,int x,int y,int w,int h,unsigned color,int friendly) {
-    static const char *const fighter[6]={
-        "      CC      ","     CCSC     "," BBCCCSSCCBB ","BBCCHHSHHCCBB","BBSSSSSSSSSSBB"," RRR      RRR "};
-    static const char *const boss[6]={
-        " B          B "," BBB  SS  BBB "," BBC CSSC CBB ","BBBBCHHHHCBBBB","BSSBBCCCCBBSSB"," RR        RR "};
-    static const char *const flier[6]={
-        "     CCCC     ","    CCSSCC    ","BB CCCHHCCC BB","BBBCCCHHCCCBBB"," BSSSCCCCSSSB ","  RR      RR  "};
-    static const char *const scout[6]={
-        "      CC      "," B   CSSC   B ","BB  CSHHSC  BB","BBBCCCHHCCCBBB","  BSCCCCCCSB  ","   RR    RR   "};
-    const char *const *rows=friendly?fighter:color<2?boss:color&1?scout:flier;
-    uint32_t body=friendly?0xffdfe8ff:color==0?0xff4bdeac:color==1?0xff5b9cfc:
-                  color&1?0xffeb434b:0xffedb93d;
-    uint32_t wing=friendly?0xff557cc6:color==0?0xff2d7087:color==1?0xff3149a0:
-                  color&1?0xff596dc9:0xff4165b7;
-    int center=x+w/2,tip=y+h/2+(friendly?-4:5);
-    // Surface voxels retain the arcade colors and silhouette from above.
-    pixel_layer(v,sprite,x,y,w,h);
-    for(int row=0;row<6;++row) for(int col=0;rows[row][col];++col) {
-        char part=rows[row][col];
-        if(part==' ') continue;
-        uint32_t c=part=='B'?wing:part=='C'?body:part=='S'?0xff8ee7f3:
-                   part=='H'?0xff141f43:friendly?0xffe74f53:0xfffeb141;
-        int px=center+col-7;
-        int length=part=='C'||part=='H'?8:part=='B'?5:3;
-        int py=tip-(abs(col-7)>4?2:0);
-        for(int d=0;d<length;++d)
-            box(v,(float)px,(float)(py-d),(float)(4-row),1.f,1.f,1.f,
-                d<2?c:tint(c,210),ALL);
+/* The original opaque texels become the top footprint and materials of a
+   shallow body. The shape of the raised parts is derived from the same art:
+   narrow fins stay one voxel thick, broad wing panels thicken, and the
+   center of the sprite becomes the deepest part of the hull. */
+static int hull_ink(const uint32_t *p,int x,int y,int w,int h) {
+    return (unsigned)x<(unsigned)w && (unsigned)y<(unsigned)h && (p[y*w+x]&0xffffffu)!=0;
+}
+static void ship_hull(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h) {
+    signed char high[1024],low[1024];
+    int xmin=w,xmax=-1,ymin=h,ymax=-1;
+    for(int iy=0;iy<h;++iy) for(int ix=0;ix<w;++ix) if(hull_ink(p,ix,iy,w,h)) {
+        if(ix<xmin) xmin=ix;
+        if(ix>xmax) xmax=ix;
+        if(iy<ymin) ymin=iy;
+        if(iy>ymax) ymax=iy;
+    }
+    if(xmax<0) { pixel_layer(v,p,x,y,w,h);return; }
+    float midx=(xmin+xmax)*.5f,midy=(ymin+ymax)*.5f;
+    float radius_x=fmaxf(2.f,(xmax-xmin+1)*.5f),radius_y=fmaxf(2.f,(ymax-ymin+1)*.5f);
+    for(int iy=0;iy<h;++iy) for(int ix=0;ix<w;++ix) {
+        int j=iy*w+ix;
+        high[j]=0;low[j]=1;
+        if(!hull_ink(p,ix,iy,w,h)) continue;
+        unsigned support=hull_ink(p,ix-1,iy,w,h)+hull_ink(p,ix+1,iy,w,h)+
+                         hull_ink(p,ix,iy-1,w,h)+hull_ink(p,ix,iy+1,w,h);
+        float nx=fabsf(ix-midx)/radius_x,ny=fabsf(iy-midy)/radius_y;
+        int core=nx<.39f && ny<.85f;
+        high[j]=(signed char)(core?(support>=3?4:3):(support>=3?2:1));
+        low[j]=(signed char)(core?-2:(support>=3?-1:0));
+    }
+    for(int iy=0;iy<h;++iy) for(int ix=0;ix<w;++ix) {
+        int j=iy*w+ix;
+        if(!p[j] || (unsigned)(x+ix)>=GALAGA_WIDTH || (unsigned)(y+iy)>=GALAGA_HEIGHT) continue;
+        if(high[j]<low[j]) {
+            // Match a genuinely black texel too, without making it a raised hull block.
+            box(v,(float)(x+ix),(float)(y+iy),0.f,1.f,1.f,1.f,p[j],TOP);
+            continue;
+        }
+        int n[4]={ix?j-1:-1,ix+1<w?j+1:-1,iy?j-w:-1,iy+1<h?j+w:-1};
+        unsigned side[4]={LEFT,RIGHT,FRONT,BACK};
+        for(int z=low[j];z<=high[j];++z) {
+            unsigned faces=(z==high[j]?TOP:0)|(z==low[j]?BOTTOM:0);
+            for(int k=0;k<4;++k) if(n[k]<0 || z<low[n[k]] || z>high[n[k]]) faces|=side[k];
+            if(faces) box(v,(float)(x+ix),(float)(y+iy),(float)z,1.f,1.f,1.f,p[j],faces);
+        }
     }
 }
 void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
@@ -202,32 +216,34 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
         }
     }
 }
-static void voxel_star(int x,int y,uint32_t color,void *user) {
-    GalagaVoxel *v=user;
-    if(v->view==COCKPIT) {
-        float z=lane_height((float)y);
-        box(v,(float)x,(float)y-32.f,z,1.f,1.f,1.f,tint(color,145),ALL);
-    } else box(v,(float)x,(float)y,-.6f,1.f,1.f,1.f,color,ALL);
+typedef struct { GalagaVoxel *view; int wings; float extent; } Galaxy;
+static void galaxy_star(int x,int y,uint32_t color,void *user) {
+    Galaxy *g=user;GalagaVoxel *v=g->view;
+    float z=v->view==COCKPIT?lane_height((float)y):-.6f;
+    float yy=v->view==COCKPIT?(float)y-32.f:(float)y;
+    if(!g->wings) {
+        box(v,(float)x,yy,z,1.f,1.f,1.f,color,ALL);
+        return;
+    }
+    // Tile the original star lattice, selected by the same arcade registers
+    // and phase, out past the playfield edge. The wings use exactly this
+    // palette and speed, not a separately colored decorative particle field.
+    for(int i=x-GALAGA_WIDTH;i>=-g->extent;i-=GALAGA_WIDTH)
+        box(v,(float)i,yy,z,1.f,1.f,1.f,color,ALL);
 }
 static void starfield(GalagaVoxel *v,const GalagaFrame *f) {
-    float span=fmaxf(224.f,v->w/v->scale);
-    for(unsigned i=0;i<270;++i) {
-        float x=112.f+(unit(i*13u+919u)-.5f)*(v->view==COCKPIT?1100.f:span);
-        float y=fmodf(unit(i*13u+920u)*370.f+f->number*(.05f+.11f*unit(i+11u)),370.f)-65.f;
-        float z=-8.f-67.f*unit(i*13u+921u);
-        if(v->view==COCKPIT) {
-            y-=125.f;
-            z=COCKPIT_EYE_Z+(unit(i*13u+922u)-.5f)*(COCKPIT_EYE_Y-y)*.79f;
-        } else if(x>=-2.f) continue;
-        uint32_t c=(i%6==0)?0xff6988ad:(i%7==0)?0xff986c88:(i%3==0)?0xff4e626b:0xff415674;
-        box(v,x,y,z,1.f,1.f,1.f,c,ALL);
-    }
-    // Mirror the backdrop only; enemies, HUD, and gameplay stars are not duplicated.
+    float extent=v->view==COCKPIT?
+        (v->w*.5f/fmaxf(1.f,v->focal))*535.f+GALAGA_WIDTH:
+        fmaxf(0.f,v->w/(2.f*v->scale)-112.f)+2.f;
+    Galaxy g={v,1,extent};
+    galaga_star_pixels(f,galaxy_star,&g);
+    // Mirror only the backdrop before drawing the original center and actors.
     for(int y=0;y<v->h;++y) for(int x=0;x<v->w/2;++x) {
         size_t lhs=(size_t)y*v->w+x,rhs=(size_t)y*v->w+v->w-1-x;
         v->rgb[rhs]=v->rgb[lhs];v->depth[rhs]=v->depth[lhs];
     }
-    galaga_star_pixels(f,voxel_star,v);
+    g.wings=0;
+    galaga_star_pixels(f,galaxy_star,&g);
 }
 static void panel_quad(GalagaVoxel *v,Vec a,Vec b,Vec c,Vec d,uint32_t color) {
     Point p[4]={project(v,a),project(v,b),project(v,c),project(v,d)};
@@ -379,7 +395,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
             if(m!=&still) {
                 v->view=COCKPIT_HULL;
                 ++v->stats.front_hulls;
-                ship_hull(v,sprite,x,y,sw,sh,f->sprites[i+1]&63,i>=0x60);
+                ship_hull(v,sprite,x,y,sw,sh);
                 continue;
             }
             v->view=COCKPIT_ACTOR;

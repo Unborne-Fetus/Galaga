@@ -26,6 +26,21 @@ static void ppm(const char *suffix,const uint32_t *p,int w,int h) {
     }
     fclose(f);
 }
+typedef struct { uint32_t colors[512]; unsigned count; } StarColors;
+static void star_color(int x,int y,uint32_t color,void *user) {
+    (void)x;(void)y;
+    StarColors *set=user;
+    if(set->count<512) set->colors[set->count++]=color;
+}
+static int arcade_star_material(const StarColors *set,uint32_t p) {
+    static const unsigned shades[]={255,122,134,188,153,207};
+    for(unsigned i=0;i<set->count;++i) for(unsigned j=0;j<sizeof(shades)/sizeof(shades[0]);++j) {
+        uint32_t c=set->colors[i];unsigned k=shades[j];
+        uint32_t shaded=0xff000000u|((((c>>16)&255)*k/255)<<16)|((((c>>8)&255)*k/255)<<8)|((c&255)*k/255);
+        if(shaded==p) return 1;
+    }
+    return 0;
+}
 static int during_game(const GalagaFrame *f,void *unused) {
     (void)unused;
     galaga_set_input((f->number==180?GALAGA_START:0)|(f->number>250?GALAGA_AUTO_FIRE:0)|
@@ -45,13 +60,17 @@ static int during_game(const GalagaFrame *f,void *unused) {
         if(s.banked_enemies) seen|=64;
         if(s.lingering_particles) seen|=128;
         if(f->number>=970 && s.actors>=22 && s.hud_pixels && !(seen&16)) {
-            int sides_match=1,star_pixels=0;
+            int sides_match=1,star_pixels=0,palette_match=1;
+            StarColors star_set={0};galaga_star_pixels(f,star_color,&star_set);
             for(int sy=0;sy<h;++sy) for(int sx=0;sx<w/8;++sx) {
                 uint32_t left=pixels[sy*w+sx];
                 if(left!=pixels[sy*w+w-1-sx]) sides_match=0;
-                if(left!=0xff030611) ++star_pixels;
+                if(left!=0xff030611) {
+                    ++star_pixels;
+                    if(!arcade_star_material(&star_set,left)) palette_match=0;
+                }
             }
-            check(sides_match&&star_pixels,"ultrawide edges have matching decorated backdrops");
+            check(sides_match&&star_pixels&&palette_match,"ultrawide galaxy uses mirrored stars from the arcade palette");
             ppm("arcade",pixels,w,h);
             uint64_t before=frame_hash(pixels,w*h);
             unsigned game_frame=galaga_get_frame(),stage=galaga_get_stage(),shots=galaga_get_shots();

@@ -2,6 +2,7 @@
 #include "galaga_voxel.h"
 #include <SDL.h>
 #include "pause_menu.h"
+#include "galaga_updates.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +22,7 @@ enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MU
 #ifndef __EMSCRIPTEN__
 static int pause_selection, pause_smoke_seen;
 static unsigned resume_blocked;
-static const char releases_url[]="https://github.com/Unborne-Fetus/Galaga/releases";
+
 #endif
 unsigned galaga_get_view(void) { return (unsigned)cockpit; }
 unsigned galaga_get_rendered_frames(void) { return rendered_frames; }
@@ -88,7 +89,7 @@ static void present(const GalagaFrame *f) {
        SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
        SDL_RenderCopy(renderer,texture,0,0)<0) { render_error=1; return; }
 #ifndef __EMSCRIPTEN__
-    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted);
+    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,galaga_update_status());
 #endif
     SDL_RenderPresent(renderer);
     if(!paused) ++rendered_frames;
@@ -153,8 +154,11 @@ static int tick(const GalagaFrame *f,void *unused) {
                         case 1: cockpit=!cockpit;break;
                         case 2: toggle_mute();break;
                         case 3:
-                            if(SDL_OpenURL(releases_url)<0)
-                                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga updates",releases_url,window);
+                            if(galaga_update_status()==UPDATE_AVAILABLE) {
+                                char url[sizeof GALAGA_RELEASES_URL+GALAGA_TAG_CAP+8];
+                                snprintf(url,sizeof url,"%s/tag/%s",GALAGA_RELEASES_URL,galaga_update_tag());
+                                if(SDL_OpenURL(url)<0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga updates",url,window);
+                            } else galaga_update_start();
                             break;
                         case 4: return 0;
                         }

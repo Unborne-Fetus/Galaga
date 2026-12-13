@@ -12,16 +12,64 @@
 .pause-card h2{font-size:19px;margin:0 0 4px}.pause-card button,.pause-card a{line-height:1.2;padding:7px}
 </style>
 <main>
-<header><h1>GALAGA</h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Check for updates</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Change view</button><button id="pause-mute" type="button">Mute</button><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Check for updates</a></div></div></div>
+<header><h1>GALAGA</h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Change view</button><button id="pause-mute" type="button">Mute</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button id="camera" type="button">Change view</button><button id="pause-button" type="button">Pause</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
 </main>
 <script>
-let running=false,keys=0,buildToken=String(Date.now());
+let running=false,keys=0,buildToken=String(Date.now()),installedVersion=null;
 const canvas=document.querySelector('#canvas'),statusLabel=document.querySelector('#status'),play=document.querySelector('#play');
 const pauseMenu=document.querySelector('#pause'),resume=document.querySelector('#resume');
+const checkUpdate=document.querySelector('#check-update'),updateStatus=document.querySelector('#update-status'),openUpdate=document.querySelector('#open-update');
+const releaseRoot='https://github.com/Unborne-Fetus/Galaga/releases';
+function releaseVersion(text){
+  const match=/^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(text);
+  if(!match)return null;
+  const pre=match[4]?.split('.')||[];
+  if(pre.some(x=>/^0[0-9]+$/.test(x)))return null;
+  return {core:match.slice(1,4).map(Number),pre};
+}
+function compareVersion(a,b){
+  for(let i=0;i<3;i++)if(a.core[i]!==b.core[i])return a.core[i]-b.core[i];
+  if(!a.pre.length||!b.pre.length)return Number(!a.pre.length)-Number(!b.pre.length);
+  for(let i=0;i<Math.min(a.pre.length,b.pre.length);i++){
+    const x=a.pre[i],y=b.pre[i];
+    if(x===y)continue;
+    const digitsX=/^[0-9]+$/.test(x),digitsY=/^[0-9]+$/.test(y);
+    if(digitsX!==digitsY)return digitsX?-1:1;
+    if(digitsX&&x.length!==y.length)return x.length-y.length;
+    return x>y?1:-1;
+  }
+  return a.pre.length-b.pre.length;
+}
+checkUpdate.addEventListener('click',async()=>{
+  updateStatus.textContent='Checking for updates…';
+  checkUpdate.disabled=true;openUpdate.hidden=true;openUpdate.removeAttribute('href');
+  try {
+    const response=await fetch('https://api.github.com/repos/Unborne-Fetus/Galaga/releases?per_page=30',{
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw new Error('Release check failed');
+    const releases=await response.json();
+    if(!Array.isArray(releases))throw new Error('Unexpected release list');
+    let best=null,tag='';
+    for(const release of releases){
+      const name=release?.tag_name;
+      if(release?.draft||typeof name!=='string'||!name.startsWith('native-v')||name.length>=80)continue;
+      const candidate=releaseVersion(name.slice(8));
+      if(candidate&&(!best||compareVersion(candidate,best)>0)){best=candidate;tag=name;}
+    }
+    if(!best){updateStatus.textContent='No native release found.';return;}
+    if(!installedVersion){updateStatus.textContent='Could not identify this build’s version.';return;}
+    if(compareVersion(best,installedVersion)>0){
+      updateStatus.textContent='Update available: '+tag.slice(7);
+      openUpdate.href=releaseRoot+'/tag/'+encodeURIComponent(tag);openUpdate.hidden=false;
+    } else updateStatus.textContent='You’re up to date.';
+  } catch {
+    updateStatus.textContent='Could not check for updates. Try again.';
+  } finally {checkUpdate.disabled=false;}
+});
 const pauseMute=document.querySelector('#pause-mute'),controls=document.querySelector('nav');
 function buildURL(path,prefix=''){
   const url=new URL(prefix+path,document.baseURI);
@@ -73,7 +121,7 @@ window.addEventListener('keydown',event=>{
   }
   if(!pauseMenu.hidden){
     if(event.code==='Tab'){
-      const items=Array.from(pauseMenu.querySelectorAll('button,a'));
+      const items=Array.from(pauseMenu.querySelectorAll('button:not([disabled]),a:not([hidden])'));
       const index=items.indexOf(document.activeElement);
       if((!event.shiftKey&&index===items.length-1)||(event.shiftKey&&index===0)){
         event.preventDefault();items[event.shiftKey?items.length-1:0].focus();
@@ -95,7 +143,7 @@ canvas.addEventListener('contextmenu',event=>event.preventDefault());
     const response=await fetch('galaga-build.json',{cache:'no-store'});
     if(response.ok){
       const info=await response.json();
-      if(/^[a-f0-9]{64}$/.test(info.build))buildToken=info.build;
+      if(/^[a-f0-9]{64}$/.test(info.build)) {buildToken=info.build;installedVersion=releaseVersion(info.version||'');}
     }
   }catch{/* Local/unpackaged runs avoid a stored build token. */}
   const script=document.createElement('script');

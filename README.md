@@ -48,18 +48,17 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 
 The browser page also has touch buttons. Click **Play** once to enable the
 game and audio, then use **Start** or Enter. There is no controller accessory
-configuration. In the pause menu, **Check for Updates** opens the project's
-release list. On desktop, download the newer ZIP and extract the whole folder.
+configuration. In the pause menu, **Check for Updates** checks in the background and shows whether a newer native release is available. Open the release page from that result to download it. On desktop, extract the full ZIP to update.
 On a deployed Web build, reload to check the current build and fetch its matching
 JavaScript and WebAssembly, without manually clearing the browser cache.
 
 ## Voxel remaster (0.3)
 
 The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
-Its decorative side starfields mirror each other. Tab switches to the first-person
+The same arcade star palette and motion continue into both mirrored side fields. Tab switches to the first-person
 cockpit during a round. The cockpit faces the formation head-on; both views
 share the same live game. Ships bank as they move, and the level cockpit
-shows real forward hulls instead of the overhead sprites. Every opaque sprite
+shows forward hulls made from the original sprite footprints and colors. Every opaque sprite
 pixel, including both kinds of projectiles, text and reserve icons, becomes
 a 1×1×1 voxel. Explosions keep their source animation and add brighter,
 slower-moving fragments that spread along all three axes. Original scoring, collisions, movement and audio timing are unchanged.
