@@ -58,7 +58,8 @@ The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
 The same arcade star palette and motion continue into both mirrored side fields. Tab switches to the first-person
 cockpit during a round. The cockpit faces the formation head-on; both views
 share the same live game. Ships bank as they move, and the level cockpit
-shows forward hulls made from the original sprite footprints and colors. Every opaque sprite
+shows sculpted front silhouettes for the three original enemy types using materials
+sampled from their actual arcade sprites. Every opaque sprite
 pixel, including both kinds of projectiles, text and reserve icons, becomes
 a 1×1×1 voxel. Explosions keep their source animation and add brighter,
 slower-moving fragments that spread along all three axes. Original scoring, collisions, movement and audio timing are unchanged.

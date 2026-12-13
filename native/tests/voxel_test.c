@@ -4,7 +4,7 @@
 #include <string.h>
 
 static GalagaVoxel *scene;
-static unsigned seen;
+static unsigned seen, profiles;
 static int errors;
 static const char *capture;
 static void check(int value,const char *message) {
@@ -79,6 +79,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
             check(s.hud_pixels==galaga_voxel_stats(scene).hud_pixels,"camera preserves HUD");
             check(galaga_get_frame()==game_frame && galaga_get_stage()==stage && galaga_get_shots()==shots,"camera leaves game logic alone");
             check(galaga_voxel_stats(scene).front_hulls>0,"level cockpit sees three-dimensional forward hulls");
+            profiles|=galaga_voxel_stats(scene).enemy_profiles;
             ppm("cockpit",pixels,w,h);
             check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),"Tab restores identical arcade scene at same frame");
             check(galaga_voxel_render(scene,f,1,2048,576,&pixels),"render super-ultrawide");
@@ -86,7 +87,11 @@ static int during_game(const GalagaFrame *f,void *unused) {
             seen|=16;
         }
     }
-    return (seen!=255 || f->number<1200) && f->number<5000;
+    if((seen&16) && profiles!=7 && f->number%14==0) {
+        const uint32_t *pixels;
+        if(galaga_voxel_render(scene,f,1,672,288,&pixels)) profiles|=galaga_voxel_stats(scene).enemy_profiles;
+    }
+    return (seen!=255 || profiles!=7 || f->number<1200) && f->number<5000;
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
@@ -102,6 +107,7 @@ int main(int argc,char **argv) {
     check((seen&32)!=0,"moving player fighter banks");
     check((seen&64)!=0,"turning enemy fighters bank");
     check((seen&128)!=0,"blast debris remains visible past the old expiry");
+    check(profiles==7,"three distinct cockpit profiles observed during live combat");
     if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");
     return errors?1:0;
 }
