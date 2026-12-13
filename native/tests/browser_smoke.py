@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Exercise the actual WebAssembly player, keyboard input and browser audio."""
+import argparse
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('url')
+    p.add_argument('--chromium')
+    p.add_argument('--output',type=Path,default=Path('build/browser-check'))
+    args=p.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    errors=[];console=[]
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch(executable_path=args.chromium,headless=True,
+            args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        page=browser.new_page(viewport={'width':1000,'height':1000})
+        page.on('pageerror',lambda error: errors.append(str(error)))
+        page.on('console',lambda message: console.append({'type':message.type,'text':message.text}))
+        page.add_init_script('''window.testAudioContexts=[];const Audio=window.AudioContext||window.webkitAudioContext;
+            if(Audio)window.AudioContext=class extends Audio{constructor(...args){super(...args);window.testAudioContexts.push(this);}};''')
+        page.goto(args.url,wait_until='networkidle')
+        page.locator('#play:not([disabled])').wait_for(timeout=30000)
+        page.locator('#play').click()
+        page.wait_for_function('Module._galaga_get_frame()>200',timeout=10000)
+        page.keyboard.press('Enter')
+        page.wait_for_function('Module._galaga_get_stage()>=1 && Module._galaga_get_player_x()>0 && Module._galaga_get_frame()>650',timeout=20000)
+        start=page.evaluate('Module._galaga_get_player_x()')
+        page.keyboard.down('ArrowLeft')
+        page.wait_for_function('(before)=>Module._galaga_get_player_x()<before-8',arg=start,timeout=3000)
+        page.keyboard.up('ArrowLeft')
+        left=page.evaluate('Module._galaga_get_player_x()')
+        page.keyboard.down('KeyD')
+        page.wait_for_function('(before)=>Module._galaga_get_player_x()>before+8',arg=left,timeout=3000)
+        page.keyboard.up('KeyD')
+        shots=page.evaluate('Module._galaga_get_shots()')
+        page.keyboard.down('KeyX')
+        page.wait_for_function('(before)=>Module._galaga_get_shots()>before+1',arg=shots,timeout=6000)
+        page.keyboard.up('KeyX')
+        page.keyboard.press('KeyP')
+        page.wait_for_timeout(100)
+        frozen=page.evaluate('Module._galaga_get_frame()')
+        page.wait_for_timeout(250)
+        assert page.evaluate('Module._galaga_get_frame()')==frozen,'Pause did not stop game updates'
+        page.keyboard.press('KeyP')
+        page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
+        state=page.evaluate('({frame:Module._galaga_get_frame(),stage:Module._galaga_get_stage(),shots:Module._galaga_get_shots(),audio:testAudioContexts.map(c=>c.state)})')
+        assert 'running' in state['audio'],f'Browser audio context is not running: {state}'
+        ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
+        assert abs(ratio-224/288)<0.002,f'Incorrect portrait aspect: {ratio}'
+        page.screenshot(path=str(args.output/'desktop.png'))
+        page.set_viewport_size({'width':390,'height':844})
+        ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
+        assert abs(ratio-224/288)<0.002,f'Incorrect mobile aspect: {ratio}'
+        before_touch=page.evaluate('Module._galaga_get_player_x()')
+        button=page.locator('[data-key="1"]').bounding_box()
+        page.mouse.move(button['x']+button['width']/2,button['y']+button['height']/2)
+        page.mouse.down()
+        page.wait_for_function('(before)=>Module._galaga_get_player_x()<before-4',arg=before_touch,timeout=3000)
+        page.mouse.up()
+        page.screenshot(path=str(args.output/'mobile.png'))
+        page.locator('[data-key="8"]').wait_for(state='visible')
+        browser.close()
+    severe=[m['text'] for m in console if m['type']=='error' and 'favicon.ico' not in m['text']]
+    report={'state':state,'errors':errors,'console_errors':severe,'console':console}
+    (args.output/'result.json').write_text(json.dumps(report,indent=2)+'\n')
+    if errors or severe: raise RuntimeError(f'Browser failed: {errors+severe}')
+    print('BROWSER GALAGA PASS:',json.dumps(state))
+
+if __name__=='__main__':main()

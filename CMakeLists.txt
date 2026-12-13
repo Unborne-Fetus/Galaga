@@ -62,7 +62,7 @@ if(GALAGA_BUILD_PLAYER)
     configure_file(native/web/index.html "${CMAKE_CURRENT_BINARY_DIR}/index.html" COPYONLY)
     target_link_options(galaga PRIVATE -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1
       -sASYNCIFY_STACK_SIZE=65536
-      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_web_input']"
+      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input']"
       "-sEXPORTED_RUNTIME_METHODS=['callMain']" -sENVIRONMENT=web)
   elseif(MSVC)
     set_property(TARGET galaga PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)

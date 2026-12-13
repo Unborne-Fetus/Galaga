@@ -59,6 +59,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '4.0.19'
@@ -70,6 +73,23 @@ jobs:
           cp native/web/index.html build/web/index.html
       - name: Check the WebAssembly game core
         run: ctest --test-dir build/web --output-on-failure
+      - name: Install browser checks
+        run: |
+          python -m pip install -r native/tests/requirements-web.txt
+          python -m playwright install --with-deps chromium
+      - name: Check browser controls, audio and layout
+        shell: bash
+        run: |
+          python -m http.server 4173 --bind 127.0.0.1 --directory build/web > build/http.log 2>&1 &
+          galaga_test_server_pid=$!
+          trap 'kill "$galaga_test_server_pid"' EXIT
+          python native/tests/browser_smoke.py http://127.0.0.1:4173
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Galaga-Browser-Checks
+          path: build/browser-check/
+          if-no-files-found: ignore
       - name: Stage browser download
         run: |
           mkdir -p build/web-package

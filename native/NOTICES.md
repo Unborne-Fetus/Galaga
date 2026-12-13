@@ -15,11 +15,12 @@ reviewed Steam installation. Provenance and hashes are in
 `native/recovery/steam-data.json`. The distributed native data contains no
 arcade program chips, Unity player, Steam client libraries or original DLL.
 
-Desktop builds use SDL 2.30.11. Browser builds use the SDL port supplied by
-the pinned Emscripten SDK. SDL is distributed under the following license:
+Windows builds and source fallback use SDL 2.30.11; Linux can use an installed
+SDL2 package. Browser builds use the SDL port supplied by the pinned Emscripten
+SDK. SDL is distributed under the following license:
 
 Simple DirectMedia Layer
-Copyright (C) 1997-2024 Sam Lantinga <slouken@libsdl.org>
+Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
 
 This software is provided 'as-is', without any express or implied warranty.
 In no event will the authors be held liable for any damages arising from

@@ -19,6 +19,8 @@ static int pending_start;
 void galaga_set_input(unsigned keys) { input_keys=keys; }
 unsigned galaga_get_frame(void) { return (unsigned)frame_number; }
 unsigned galaga_get_stage(void) { return plyr_actv.stg_ct; }
+unsigned galaga_get_player_x(void) { return sprite_pos[SPR_IDX_SHIP]; }
+unsigned galaga_get_shots(void) { return plyr_actv.shot_ct; }
 void galaga_sound_write(unsigned reg, uint8_t value) { if(reg<32) galaga_sound_registers[reg]=value&15; }
 void pengo_sound_w(int reg, int value) { galaga_sound_write((unsigned)reg,(uint8_t)value); }
 void c_io_cmd_wait(void) { /* Recovered routine only invokes the startup test sound. */ }

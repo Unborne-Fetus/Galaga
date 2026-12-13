@@ -82,9 +82,15 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   activity, rendered pixels and generated audio.
 - An SDL smoke test runs the real native frontend with dummy video/audio
   devices. This checks loading and the frontend path, not audible quality.
+- Windows and Linux native checks pass in CI. The local Chromium check loads
+  the real WebAssembly game, starts Stage 1, verifies keyboard movement and
+  firing, pauses/resumes it, and checks an active browser audio context.
+  It also checks pointer controls and the portrait layout at desktop and
+  mobile viewport sizes. Browser output uses SDL's Canvas framebuffer path.
 - This does not prove cycle-accurate arcade equivalence. Full stage coverage,
   challenging stages, capture/rescue, sound quality and exact timing still
   need comparison against the original. The simplified host starfield also
-  needs further latch/timing validation. High scores are currently session-only.
+  needs further latch/timing validation. The HUD high score is session-only;
+  initials entry and persistent high-score storage are unfinished.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

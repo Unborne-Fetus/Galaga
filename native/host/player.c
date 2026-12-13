@@ -13,10 +13,10 @@ static SDL_Texture *texture;
 static SDL_AudioDeviceID audio;
 static uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT];
 static uint64_t next_frame;
-static unsigned web_keys;
+static unsigned web_keys,web_presses;
 static int smoke, paused, muted;
 static unsigned observed_stage,observed_shots;
-void galaga_web_input(unsigned keys) { web_keys=keys; }
+void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys; }
 
 static void present(const GalagaFrame *f) {
     galaga_draw(f,pixels);
@@ -67,7 +67,7 @@ static int tick(const GalagaFrame *f,void *unused) {
         SDL_Event e;
         while(SDL_PollEvent(&e)) {
             if(e.type==SDL_QUIT) return 0;
-            if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) { presses=web_keys=0; }
+            if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) { presses=web_keys=web_presses=0; }
             if(e.type==SDL_KEYDOWN && !e.key.repeat) {
                 presses|=map_key(e.key.keysym.sym);
                 if(e.key.keysym.sym==SDLK_p) paused=!paused;
@@ -91,7 +91,8 @@ static int tick(const GalagaFrame *f,void *unused) {
 #endif
         }
     } while(paused);
-    unsigned keys=keyboard_input()|presses|web_keys;
+    unsigned keys=keyboard_input()|presses|web_keys|web_presses;
+    web_presses=0;
     if(smoke) {
         keys=f->number==180?GALAGA_START:0;
         if(f->number>240) keys|=GALAGA_AUTO_FIRE;
@@ -121,13 +122,23 @@ int main(int argc,char **argv) {
     SDL_SetMainReady();
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_TIMER)) { fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1; }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"0");
+#ifdef __EMSCRIPTEN__
+    // The recovered C loop yields with Asyncify. Canvas output avoids asking
+    // a WebGL swap interval to control an unrelated requestAnimationFrame loop.
+    SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION,"0");
+    SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY,"0");
+#endif
     window=SDL_CreateWindow("GALAGA " GALAGA_VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,672,864,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+#ifndef __EMSCRIPTEN__
     if(window) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
+#endif
     if(window && !renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!window || !renderer) { fprintf(stderr,"Display: %s\n",SDL_GetError());SDL_Quit();return 1; }
     SDL_SetWindowMinimumSize(window,GALAGA_WIDTH,GALAGA_HEIGHT);
     SDL_RenderSetLogicalSize(renderer,GALAGA_WIDTH,GALAGA_HEIGHT);
+#ifndef __EMSCRIPTEN__
     SDL_RenderSetIntegerScale(renderer,SDL_TRUE);
+#endif
     texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,GALAGA_WIDTH,GALAGA_HEIGHT);
     if(!texture) { fprintf(stderr,"Texture: %s\n",SDL_GetError());SDL_Quit();return 1; }
     SDL_AudioSpec wanted,got; SDL_zero(wanted);

@@ -18,6 +18,8 @@ int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
 unsigned galaga_get_frame(void);
 unsigned galaga_get_stage(void);
+unsigned galaga_get_player_x(void);
+unsigned galaga_get_shots(void);
 void galaga_sound_write(unsigned reg, uint8_t value);
 extern uint8_t galaga_sound_registers[32];
 #endif

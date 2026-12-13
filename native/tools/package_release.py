@@ -23,7 +23,7 @@ def main():
         'Game code is recovered C, compiled for your CPU. There is no CPU emulator.\n'
         'Startup and scripted gameplay, decoded graphics and generated PCM audio are tested.\n'
         'Full arcade timing/parity, all stages and capture/rescue remain under validation.\n'
-        'High scores are currently kept for the running session.\n\n'
+        'The HUD high score lasts for the running session; initials entry and persistent scores are unfinished.\n\n'
         'Source, changes and newer builds: https://github.com/Unborne-Fetus/Galaga\n')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(args.output,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as archive:

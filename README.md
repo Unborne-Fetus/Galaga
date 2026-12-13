@@ -15,8 +15,9 @@ graphics and synthesizes the three-voice waveform audio. See
 
 **This is an experimental reconstruction.** Startup, inputs, rendered frames,
 generated PCM and a scripted game session are checked. Complete arcade parity,
-all stages and capture/rescue need further validation. High scores currently
-last for the running session. The previous Godot recreation is preserved in
+all stages and capture/rescue need further validation. The HUD high score lasts
+for the running session; initials entry and persistent scores are unfinished.
+The previous Godot recreation is preserved in
 [legacy/godot](legacy/godot/) and is excluded from the native builds.
 
 ## Play and controls
