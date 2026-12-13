@@ -1,4 +1,4 @@
-#include "galaga_media.h"
+#include "galaga_voxel.h"
 #include <string.h>
 
 static uint32_t palette[32], star_palette[64];
@@ -38,46 +38,75 @@ static unsigned pen(const uint8_t *bytes,unsigned code,unsigned x,unsigned y,int
     unsigned address=(code*(sprite?64:16)+offset)*8+(bx&3);
     return (bit(bytes,address)<<1)|bit(bytes,address+4);
 }
-static void draw_tile(uint32_t *pixels,unsigned code,unsigned color,int sx,int sy,int sprite,int flipx,int flipy) {
+static void draw_tile(uint32_t *pixels,int width,int height,unsigned code,unsigned color,int sx,int sy,int sprite,int flipx,int flipy) {
     unsigned n=sprite?16:8;
     const uint8_t *data=sprite?galaga_sprites:galaga_characters;
     const uint8_t *lookup=sprite?galaga_sprite_colors:galaga_character_colors;
     code&=sprite?127:255; color&=63;
     for(unsigned y=0;y<n;++y) for(unsigned x=0;x<n;++x) {
         int dx=sx+(int)x,dy=sy+(int)y;
-        if((unsigned)dx>=GALAGA_WIDTH || (unsigned)dy>=GALAGA_HEIGHT) continue;
+        if((unsigned)dx>=(unsigned)width || (unsigned)dy>=(unsigned)height) continue;
         unsigned p=pen(data,code,flipx?n-1-x:x,flipy?n-1-y:y,sprite);
         unsigned index=lookup[color*4+p]&15;
-        if(index!=15) pixels[dy*GALAGA_WIDTH+dx]=palette[index+(sprite?0:16)];
+        if(index!=15) pixels[dy*width+dx]=palette[index+(sprite?0:16)];
+    }
+}
+static void draw_hud(const GalagaFrame *f,uint32_t *pixels);
+static void flat_star(int x,int y,uint32_t color,void *user) {
+    ((uint32_t *)user)[y*GALAGA_WIDTH+x]=color;
+}
+void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user) {
+    if(!initialized) initialize();
+    if(!(f->stars[5]&1)) return;
+    unsigned phase=(unsigned)((22*256+f->number)%65535);
+    for(unsigned i=0;i<star_count;++i) {
+        Star s=stars[i]; unsigned sample=(s.phase+65535-phase)%65535;
+        if(sample>=224*256 || (s.set!=(f->stars[3]&1) && s.set!=2+(f->stars[4]&1))) continue;
+        draw(223-(int)(sample>>8),(int)(sample&255)+16,star_palette[s.color],user);
     }
 }
 void galaga_draw(const GalagaFrame *f,uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT]) {
     if(!initialized) initialize();
     for(unsigned i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) pixels[i]=0xff000000;
-    if(f->stars[5]&1) {
-        unsigned phase=(unsigned)((22*256+f->number)%65535);
-        for(unsigned i=0;i<star_count;++i) {
-            Star s=stars[i]; unsigned sample=(s.phase+65535-phase)%65535;
-            if(sample>=224*256 || (s.set!=(f->stars[3]&1) && s.set!=2+(f->stars[4]&1))) continue;
-            unsigned y=(sample&255)+16,x=223-(sample>>8);
-            pixels[y*GALAGA_WIDTH+x]=star_palette[s.color];
-        }
-    }
+    galaga_star_pixels(f,flat_star,pixels);
+    uint32_t sprite[1024];
     for(unsigned i=0;i<128;i+=2) {
-        if(f->attributes[i+1]&2) continue;
-        unsigned code=f->sprites[i],color=f->sprites[i+1],flags=f->attributes[i];
-        int sx=(int)f->positions[i]-16,sy=(int)f->positions[i+1]-40+256*(f->attributes[i+1]&1);
-        int wide=(flags&8)!=0,high=(flags&4)!=0,flipx=(flags&2)!=0,flipy=(flags&1)!=0;
-        for(int row=0;row<=high;++row) for(int col=0;col<=wide;++col) {
-            unsigned tile=code+(wide?2*(1-(col^flipx)):0)+(high?(row^flipy):0);
-            draw_tile(pixels,tile,color,sx+col*16,sy+row*16,1,flipx,flipy);
+        int x,y,w,h;
+        if(!galaga_sprite_pixels(f,i,sprite,&x,&y,&w,&h)) continue;
+        for(int sy=0;sy<h;++sy) for(int sx=0;sx<w;++sx) {
+            if(sprite[sy*w+sx] && (unsigned)(x+sx)<GALAGA_WIDTH && (unsigned)(y+sy)<GALAGA_HEIGHT)
+                pixels[(y+sy)*GALAGA_WIDTH+x+sx]=sprite[sy*w+sx];
         }
     }
+    draw_hud(f,pixels);
+}
+int galaga_sprite_pixels(const GalagaFrame *f,unsigned i,uint32_t out[1024],int *x,int *y,int *w,int *h) {
+    if(i>=128 || (i&1) || (f->attributes[i+1]&2)) return 0;
+    if(!initialized) initialize();
+    unsigned code=f->sprites[i],color=f->sprites[i+1],flags=f->attributes[i];
+    *x=(int)f->positions[i]-16; *y=(int)f->positions[i+1]-40+256*(f->attributes[i+1]&1);
+    int wide=(flags&8)!=0,high=(flags&4)!=0,flipx=(flags&2)!=0,flipy=(flags&1)!=0;
+    *w=16*(wide+1); *h=16*(high+1);
+    if(*x>=GALAGA_WIDTH || *x+*w<=0 || *y>=GALAGA_HEIGHT || *y+*h<=0) return 0;
+    memset(out,0,(size_t)(*w)*(size_t)(*h)*sizeof(*out));
+    for(int row=0;row<=high;++row) for(int col=0;col<=wide;++col) {
+        unsigned tile=code+(wide?2*(1-(col^flipx)):0)+(high?(row^flipy):0);
+        draw_tile(out,*w,*h,tile,color,col*16,row*16,1,flipx,flipy);
+    }
+    return 1;
+}
+static void draw_hud(const GalagaFrame *f,uint32_t *pixels) {
     for(unsigned i=0;i<1024;++i) {
         unsigned mx=i/32,my=i%32;int x,y;
         if(mx<2) { x=29-(int)my; y=(int)mx+34; }
         else if(mx>=30) { x=29-(int)my; y=(int)mx-30; }
         else { x=29-(int)mx; y=(int)my+2; }
-        draw_tile(pixels,f->tiles[i],f->colors[i],x*8,y*8,0,0,0);
+        draw_tile(pixels,GALAGA_WIDTH,GALAGA_HEIGHT,f->tiles[i],f->colors[i],x*8,y*8,0,0,0);
     }
+}
+
+void galaga_tile_pixels(const GalagaFrame *f,uint32_t out[GALAGA_WIDTH*GALAGA_HEIGHT]) {
+    if(!initialized) initialize();
+    memset(out,0,GALAGA_WIDTH*GALAGA_HEIGHT*sizeof(*out));
+    draw_hud(f,out);
 }

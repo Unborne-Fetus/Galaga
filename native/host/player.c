@@ -1,28 +1,70 @@
-#include "galaga_media.h"
+#include "galaga_display.h"
+#include "galaga_voxel.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#include <emscripten/html5.h>
 #endif
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_AudioDeviceID audio;
-static uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT];
+static GalagaVoxel *voxel;
+static int tex_width,tex_height,cockpit,render_error;
+static unsigned rendered_frames;
+enum { VIEW_KEY=64 };
+unsigned galaga_get_view(void) { return (unsigned)cockpit; }
+unsigned galaga_get_rendered_frames(void) { return rendered_frames; }
+
 static uint64_t next_frame;
 static unsigned web_keys,web_presses;
 static int smoke, paused, muted;
 static unsigned observed_stage,observed_shots;
+#ifdef __EMSCRIPTEN__
+static int web_width,web_height;
+void galaga_web_resize(int width,int height) {
+    if(width>0 && width<=4096 && height>0 && height<=4096) {
+        web_width=width;web_height=height;
+    }
+}
+static void apply_web_size(void) {
+    if(!web_width || !web_height) return;
+    int w,h;
+    SDL_GetWindowSize(window,&w,&h);
+    if(w!=web_width || h!=web_height) SDL_SetWindowSize(window,web_width,web_height);
+    web_width=web_height=0;
+}
+#endif
 void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys; }
 
 static void present(const GalagaFrame *f) {
-    galaga_draw(f,pixels);
-    SDL_UpdateTexture(texture,0,pixels,GALAGA_WIDTH*sizeof(uint32_t));
-    SDL_SetRenderDrawColor(renderer,0,0,0,255);
-    SDL_RenderClear(renderer); SDL_RenderCopy(renderer,texture,0,0); SDL_RenderPresent(renderer);
+#ifdef __EMSCRIPTEN__
+    apply_web_size();
+#endif
+    int width=0,height=0;
+    if(SDL_GetRendererOutputSize(renderer,&width,&height)<0) return;
+    if(width<1 || height<1) return;
+    // One aspect-correct scene, with a bounded software backbuffer on large displays.
+    double scale=1.0;
+    if(height>576) scale=576.0/height;
+    if(width*scale>2048) scale=2048.0/width;
+    int w=(int)(width*scale+.5),h=(int)(height*scale+.5);
+    if(w<1 || h<1) return;
+    if(tex_width!=w || tex_height!=h) {
+        SDL_Texture *next=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,w,h);
+        if(!next) { render_error=1; return; }
+        SDL_DestroyTexture(texture);texture=next;tex_width=w;tex_height=h;
+    }
+    const uint32_t *pixels;
+    if(!galaga_voxel_render(voxel,f,cockpit,w,h,&pixels) ||
+       SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
+       SDL_RenderCopy(renderer,texture,0,0)<0) { render_error=1; return; }
+    SDL_RenderPresent(renderer);
+    ++rendered_frames;
 }
 static void wait_frame(void) {
     if(smoke) return;
@@ -70,6 +112,7 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) { presses=web_keys=web_presses=0; }
             if(e.type==SDL_KEYDOWN && !e.key.repeat) {
                 presses|=map_key(e.key.keysym.sym);
+                if(e.key.keysym.sym==SDLK_TAB) cockpit=!cockpit;
                 if(e.key.keysym.sym==SDLK_p) paused=!paused;
                 if(e.key.keysym.sym==SDLK_m) muted=!muted;
                 if(e.key.keysym.sym==SDLK_F11) SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -82,6 +125,7 @@ static int tick(const GalagaFrame *f,void *unused) {
                 }
             }
         }
+        if(web_presses&VIEW_KEY) { cockpit=!cockpit; web_presses&=~VIEW_KEY; }
         if(paused) { if(audio) SDL_ClearQueuedAudio(audio); present(f); }
         if(paused) {
 #ifdef __EMSCRIPTEN__
@@ -91,9 +135,14 @@ static int tick(const GalagaFrame *f,void *unused) {
 #endif
         }
     } while(paused);
-    unsigned keys=keyboard_input()|presses|web_keys|web_presses;
+    unsigned keys=(keyboard_input()|presses|web_keys|web_presses)&~VIEW_KEY;
     web_presses=0;
     if(smoke) {
+        if(f->number==690 || f->number==1000) {
+            SDL_Event event; SDL_zero(event); event.type=SDL_KEYDOWN; event.key.keysym.sym=SDLK_TAB;
+            if(SDL_PushEvent(&event)<=0) render_error=1;
+        }
+        if((f->number==700 && !cockpit) || (f->number==1010 && cockpit)) render_error=1;
         keys=f->number==180?GALAGA_START:0;
         if(f->number>240) keys|=GALAGA_AUTO_FIRE;
         if(f->number>600) keys|=(f->number/120)%2?GALAGA_LEFT:GALAGA_RIGHT;
@@ -101,7 +150,8 @@ static int tick(const GalagaFrame *f,void *unused) {
     galaga_set_input(keys);
     if(f->stage>observed_stage) observed_stage=f->stage;
     if(f->shots>observed_shots) observed_shots=f->shots;
-    present(f);
+    galaga_voxel_step(voxel,f);
+    if(galaga_render_tick(f->number)) present(f);
     int16_t samples[GALAGA_SAMPLES_PER_FRAME];
     galaga_mix_audio(samples,GALAGA_SAMPLES_PER_FRAME);
     if(audio) {
@@ -110,13 +160,13 @@ static int tick(const GalagaFrame *f,void *unused) {
         SDL_QueueAudio(audio,samples,sizeof(samples));
     }
     wait_frame();
-    return !smoke || f->number<1800;
+    return !render_error && (!smoke || f->number<1800);
 }
 int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  F11: fullscreen  Esc: close (browser: pause)");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F11: fullscreen  Esc: close (browser: pause)");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();
@@ -128,19 +178,15 @@ int main(int argc,char **argv) {
     SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION,"0");
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY,"0");
 #endif
-    window=SDL_CreateWindow("GALAGA " GALAGA_VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,672,864,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    window=SDL_CreateWindow("GALAGA " GALAGA_VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1024,640,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
 #ifndef __EMSCRIPTEN__
     if(window) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
 #endif
     if(window && !renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!window || !renderer) { fprintf(stderr,"Display: %s\n",SDL_GetError());SDL_Quit();return 1; }
     SDL_SetWindowMinimumSize(window,GALAGA_WIDTH,GALAGA_HEIGHT);
-    SDL_RenderSetLogicalSize(renderer,GALAGA_WIDTH,GALAGA_HEIGHT);
-#ifndef __EMSCRIPTEN__
-    SDL_RenderSetIntegerScale(renderer,SDL_TRUE);
-#endif
-    texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,GALAGA_WIDTH,GALAGA_HEIGHT);
-    if(!texture) { fprintf(stderr,"Texture: %s\n",SDL_GetError());SDL_Quit();return 1; }
+    voxel=galaga_voxel_create();
+    if(!voxel) { fputs("Could not initialize the voxel renderer.\n",stderr);SDL_Quit();return 1; }
     SDL_AudioSpec wanted,got; SDL_zero(wanted);
     wanted.freq=GALAGA_AUDIO_RATE;wanted.format=AUDIO_S16SYS;wanted.channels=1;wanted.samples=1024;
     audio=SDL_OpenAudioDevice(0,0,&wanted,&got,0);
@@ -148,8 +194,10 @@ int main(int argc,char **argv) {
     else fprintf(stderr,"Audio device unavailable: %s\n",SDL_GetError());
     galaga_run(tick,0);
     if(audio) SDL_CloseAudioDevice(audio);
+    galaga_voxel_destroy(voxel);
     SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();
-    if(smoke && (observed_stage<1 || observed_shots<2)) { fputs("Native player check failed\n",stderr);return 1; }
-    if(smoke) puts("NATIVE PLAYER PASS: SDL display, input, recovered gameplay and audio output");
+    if(render_error) { fputs("Galaga display or camera check failed.\n",stderr);return 1; }
+    if(smoke && (observed_stage<1 || observed_shots<2 || rendered_frames!=1783)) { fputs("Native player check failed\n",stderr);return 1; }
+    if(smoke) puts("NATIVE PLAYER PASS: SDL display, Tab camera, recovered gameplay and audio output");
     return 0;
 }

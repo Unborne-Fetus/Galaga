@@ -1,0 +1,24 @@
+#ifndef GALAGA_VOXEL_H
+#define GALAGA_VOXEL_H
+#include "galaga_media.h"
+
+typedef struct GalagaVoxel GalagaVoxel;
+typedef struct GalagaVoxelStats {
+    unsigned actors, player_shot_pixels, enemy_shot_pixels, hud_pixels, particles;
+    float particle_min_z, particle_max_z;
+} GalagaVoxelStats;
+
+GalagaVoxel *galaga_voxel_create(void);
+void galaga_voxel_destroy(GalagaVoxel *v);
+/* Transparent pixels remain zero in the decoded sprite and HUD layers. */
+int galaga_sprite_pixels(const GalagaFrame *f, unsigned slot, uint32_t out[1024],
+                         int *x, int *y, int *width, int *height);
+typedef void (*GalagaStarPixel)(int x, int y, uint32_t color, void *user);
+void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user);
+void galaga_tile_pixels(const GalagaFrame *f, uint32_t out[GALAGA_WIDTH*GALAGA_HEIGHT]);
+/* Keep effects ticks separate from display frames so the arcade clock is unchanged. */
+void galaga_voxel_step(GalagaVoxel *v, const GalagaFrame *f);
+int galaga_voxel_render(GalagaVoxel *v, const GalagaFrame *f, int cockpit,
+                        int width, int height, const uint32_t **pixels);
+GalagaVoxelStats galaga_voxel_stats(const GalagaVoxel *v);
+#endif

@@ -10,6 +10,7 @@ typedef struct GalagaFrame {
     uint64_t number;
     unsigned game_state, stage, reserves, enemies, shots, hits;
     const uint8_t *tiles, *colors, *sprites, *positions, *attributes, *stars;
+    uint64_t blast_mask;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 

@@ -44,7 +44,12 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0};
+    for(unsigned i=0;i<128;i+=2) {
+        unsigned state=sprt_mctl_objs[i].state;
+        if(state==EXPLODING || (state==ROGUE_FGHTR && sprite_code[i]>=0x20 && sprite_code[i]<=0x2c && (sprite_ctrl[i]&12)==12))
+            frame.blast_mask|=UINT64_C(1)<<(i/2);
+    }
     if(!frame_callback(&frame,callback_user)) longjmp(game_exit,1);
     update_input();
     if(irq_acknowledge_enable_cpu0) cpu0_rst38();

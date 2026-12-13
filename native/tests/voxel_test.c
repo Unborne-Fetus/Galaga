@@ -1,0 +1,74 @@
+#include "galaga_voxel.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static GalagaVoxel *scene;
+static unsigned seen;
+static int errors;
+static const char *capture;
+static void check(int value,const char *message) {
+    if(!value) { fprintf(stderr,"Voxel check: %s\n",message); ++errors; }
+}
+static uint64_t frame_hash(const uint32_t *pixels,int n) {
+    uint64_t h=UINT64_C(14695981039346656037);
+    for(int i=0;i<n;++i) h=(h^pixels[i])*UINT64_C(1099511628211);
+    return h;
+}
+static void ppm(const char *suffix,const uint32_t *p,int w,int h) {
+    if(!capture) return;
+    char path[512]; snprintf(path,sizeof(path),"%s-%s.ppm",capture,suffix);
+    FILE *f=fopen(path,"wb");
+    if(!f) return;
+    fprintf(f,"P6\n%d %d\n255\n",w,h);
+    for(int i=0;i<w*h;++i) {
+        fputc((p[i]>>16)&255,f);fputc((p[i]>>8)&255,f);fputc(p[i]&255,f);
+    }
+    fclose(f);
+}
+static int during_game(const GalagaFrame *f,void *unused) {
+    (void)unused;
+    galaga_set_input((f->number==180?GALAGA_START:0)|(f->number>250?GALAGA_AUTO_FIRE:0)|
+                    (f->number>1150?((f->number/80)%2?GALAGA_LEFT:GALAGA_RIGHT):0));
+    galaga_voxel_step(scene,f);
+    if(f->game_state!=3 || !f->stage) return f->number<3000;
+    if(f->number%7==0 || (f->blast_mask && !(seen&8))) {
+        const uint32_t *pixels;
+        const int w=1344,h=576;
+        if(!galaga_voxel_render(scene,f,0,w,h,&pixels)) {check(0,"render ultrawide");return 0;}
+        GalagaVoxelStats s=galaga_voxel_stats(scene);
+        if(s.actors && s.hud_pixels) seen|=1;
+        if(s.player_shot_pixels) seen|=2;
+        if(s.enemy_shot_pixels) seen|=4;
+        if(s.particle_min_z<-.1f && s.particle_max_z>.1f) seen|=8;
+        if(f->number>=970 && s.actors>=22 && s.hud_pixels && !(seen&16)) {
+            ppm("arcade",pixels,w,h);
+            uint64_t before=frame_hash(pixels,w*h);
+            unsigned game_frame=galaga_get_frame(),stage=galaga_get_stage(),shots=galaga_get_shots();
+            if(!galaga_voxel_render(scene,f,1,w,h,&pixels)) {check(0,"render cockpit");return 0;}
+            check(before!=frame_hash(pixels,w*h),"camera changes rendered scene");
+            check(s.hud_pixels==galaga_voxel_stats(scene).hud_pixels,"camera preserves HUD");
+            check(galaga_get_frame()==game_frame && galaga_get_stage()==stage && galaga_get_shots()==shots,"camera leaves game logic alone");
+            ppm("cockpit",pixels,w,h);
+            check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),"Tab restores identical arcade scene at same frame");
+            check(galaga_voxel_render(scene,f,1,2048,576,&pixels),"render super-ultrawide");
+            check(galaga_voxel_render(scene,f,0,224,288,&pixels),"render portrait");
+            seen|=16;
+        }
+    }
+    return (seen!=31 || f->number<1200) && f->number<5000;
+}
+int main(int argc,char **argv) {
+    if(argc==2) capture=argv[1];
+    scene=galaga_voxel_create();
+    if(!scene) return 1;
+    galaga_run(during_game,0);
+    galaga_voxel_destroy(scene);
+    check((seen&1)!=0,"recovered actors and HUD decoded");
+    check((seen&2)!=0,"player projectiles use voxel geometry");
+    check((seen&4)!=0,"enemy projectiles use voxel geometry");
+    check((seen&8)!=0,"recovered explosions emit into both directions of depth");
+    check((seen&16)!=0,"both camera render paths exercised");
+    if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");
+    return errors?1:0;
+}

@@ -38,6 +38,13 @@ def main():
         page.keyboard.down('KeyX')
         page.wait_for_function('(before)=>Module._galaga_get_shots()>before+1',arg=shots,timeout=6000)
         page.keyboard.up('KeyX')
+        assert page.evaluate('Module._galaga_get_view()')==0
+        page.keyboard.press('Tab')
+        page.wait_for_function('Module._galaga_get_view()===1',timeout=2000)
+        assert page.evaluate('document.activeElement===document.querySelector("canvas")')
+        page.screenshot(path=str(args.output/'cockpit.png'))
+        page.keyboard.press('Tab')
+        page.wait_for_function('Module._galaga_get_view()===0',timeout=2000)
         page.keyboard.press('KeyP')
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
@@ -47,10 +54,13 @@ def main():
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
         state=page.evaluate('({frame:Module._galaga_get_frame(),stage:Module._galaga_get_stage(),shots:Module._galaga_get_shots(),audio:testAudioContexts.map(c=>c.state)})')
         assert 'running' in state['audio'],f'Browser audio context is not running: {state}'
+        page.set_viewport_size({'width':2560,'height':1080})
+        page.wait_for_function('canvas.width/canvas.height > 2.5')
         ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
-        assert abs(ratio-224/288)<0.002,f'Incorrect portrait aspect: {ratio}'
+        assert ratio>2.5,f'Ultrawide canvas is cropped: {ratio}'
         page.screenshot(path=str(args.output/'desktop.png'))
         page.set_viewport_size({'width':390,'height':844})
+        page.wait_for_function('Math.abs(canvas.width/canvas.height - 224/288) < 0.006')
         ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
         assert abs(ratio-224/288)<0.002,f'Incorrect mobile aspect: {ratio}'
         before_touch=page.evaluate('Module._galaga_get_player_x()')

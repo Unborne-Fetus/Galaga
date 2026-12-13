@@ -42,12 +42,24 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | 5 | Insert a credit |
 | P | Pause / resume |
 | M | Mute / unmute |
+| Tab | Switch between arcade and cockpit view |
 | F11 | Fullscreen |
 | Esc | Close the desktop game; pause in the browser |
 
 The browser page also has touch buttons. Click **Play** once to enable the
 game and audio, then use **Start** or Enter. There is no controller accessory
 configuration.
+
+## Voxel remaster (0.3.0)
+
+The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
+Its starfield extends to fill the window. Tab switches to the first-person
+cockpit during a round; both views share the same live game. Every opaque sprite
+pixel, including both kinds of projectiles, becomes a 1×1×1 voxel. Explosions
+keep their source animation and add voxel fragments that spread along all three
+axes. Original scoring, collisions, movement and audio timing are unchanged.
+Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
+The browser's **Change view** control mirrors Tab for touch devices.
 
 ## Build and modify
 
