@@ -54,7 +54,8 @@ configuration.
 
 The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
 Its starfield extends to fill the window. Tab switches to the first-person
-cockpit during a round; both views share the same live game. Every opaque sprite
+cockpit during a round. The cockpit faces the formation head-on; both views
+share the same live game. Every opaque sprite
 pixel, including both kinds of projectiles, becomes a 1×1×1 voxel. Explosions
 keep their source animation and add voxel fragments that spread along all three
 axes. Original scoring, collisions, movement and audio timing are unchanged.
