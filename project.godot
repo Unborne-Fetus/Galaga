@@ -6,10 +6,10 @@ run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
-window/size/viewport_width=560
-window/size/viewport_height=720
-window/size/window_width_override=560
-window/size/window_height_override=720
+window/size/viewport_width=672
+window/size/viewport_height=864
+window/size/window_width_override=672
+window/size/window_height_override=864
 window/stretch/mode="canvas_items"
 
 [physics]

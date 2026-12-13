@@ -2,7 +2,7 @@
 
 Target: Namco's 1981 arcade game, Namco rev. B (`galaga` in MAME), default
 cabinet settings, single-player. Gameplay has horizontal movement and a
-portrait playfield in the default view. The angled 3D view is cosmetic.
+portrait playfield in the only player-facing view. The underlying Godot 3D scene is retained for later work and not drawn.
 
 References: [Namco English operator manual](https://www.arcade-museum.com/manuals-videogames/N/NamcoGalagaEng.pdf#page=9),
 [Midway Galaga arcade manual](https://www.arcade-museum.com/manuals-videogames/G/Galaga.pdf#page=15),
@@ -35,8 +35,9 @@ reference lead, not included as a dependency.
   patterns, special transformations, cabinet credits, attract mode, two
   players, high-score initials and original sound/visual matching remain
   unfinished. Classic assets are not distributed.
-- Camera size/audio look acceptable in headless scene checks only; no
-  visual comparison result is claimed.
+- Imported sprite, PROM, and character decoding are tested with synthetic data, not actual-ROM captures.
+  The ready screen/HUD, starfield latch changes, sprite animation frames, beam effect and sound still need original hardware comparison.
+  Audio is not wired into Arcade mode.
 - Never label the build with a parity percentage without defined acceptance
   criteria and a trusted original reference.
 

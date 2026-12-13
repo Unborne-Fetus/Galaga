@@ -1,5 +1,7 @@
 extends Node3D
 
+const ArcadeRenderer = preload("res://ArcadeGraphics.gd")
+
 const MINT := Color("#89ffe0")
 const BLUE := Color("#45adff")
 const AMBER := Color("#ffd082")
@@ -12,8 +14,13 @@ const WIDTH := 8.8
 const FRAME_SECONDS := (384.0 * 264.0) / 6144000.0
 # Bottom two rows: 20 bees. Middle two: 16 butterflies. Top: 4 bosses.
 const ROW_SIZE := [4, 8, 8, 10, 10]
+const ROW_PIXEL_Y := [44,60,72,84,96]
 const STANDBY_POINTS := [150, 80, 50]
 const FLIGHT_POINTS := [400, 160, 100]
+var arcade: Node2D
+var arcade_loader: PanelContainer
+var arcade_status: Label
+var arcade_bursts: Array[Dictionary] = []
 var ship: Node3D
 var wingman: Node3D
 var beam: MeshInstance3D
@@ -54,7 +61,7 @@ var x := 0.0
 var score := 0
 var lives := 3
 var wave := 1
-var best := 0
+var best := 20000
 var previous_input := 0
 var safe := 0.0
 var playing := false
@@ -73,9 +80,114 @@ func _ready() -> void:
 		call_deferred("smoke")
 	elif "--stage1-trace" in OS.get_cmdline_user_args():
 		call_deferred("trace_stage1")
+	elif "--graphics-smoke" in OS.get_cmdline_user_args():
+		call_deferred("smoke_graphics")
 	else:
-		bake_audio()
-		show_intermission("GALAGA\n3D STUDY", "Stage 1 reconstruction  /  Press ENTER")
+		install_arcade_display()
+		# No invented soundtrack in the original-graphics mode.
+		show_intermission("GALAGA", "Push start button")
+
+func install_arcade_display() -> void:
+	get_viewport().disable_3d = true
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var root := Control.new()
+	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	root.add_child(black)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var raster := SubViewport.new()
+	raster.size = Vector2i(224,288)
+	raster.disable_3d = true
+	raster.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(raster)
+	arcade = ArcadeRenderer.new()
+	arcade.game = self
+	raster.add_child(arcade)
+	var display := TextureRect.new()
+	display.texture = raster.get_texture()
+	display.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	display.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.add_child(display)
+	display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arcade_loader = PanelContainer.new()
+	center.add_child(arcade_loader)
+	arcade_loader.add_theme_stylebox_override("panel",panel_style(Color("#101522"),Color("#7195ad")))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation",12)
+	arcade_loader.add_child(col)
+	add_label(col,"GALAGA  /  ORIGINAL ARCADE GRAPHICS",17,MINT,HORIZONTAL_ALIGNMENT_CENTER)
+	arcade_status = add_label(col,"Select your original Galaga arcade ZIP to load its graphics.",14,Color("#d4e3f1"),HORIZONTAL_ALIGNMENT_CENTER)
+	var select := Button.new()
+	select.text = "OPEN GALAGA ZIP"
+	col.add_child(select)
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.use_native_dialog = true
+	dialog.filters = PackedStringArray(["*.zip ; Galaga arcade ZIP"])
+	add_child(dialog)
+	select.pressed.connect(func(): dialog.popup_centered_ratio(0.7))
+	dialog.file_selected.connect(open_arcade_archive)
+	var settings := ConfigFile.new()
+	if settings.load("user://arcade-graphics.cfg")==OK:
+		var recent := str(settings.get_value("graphics","archive",""))
+		if not recent.is_empty() and FileAccess.file_exists(recent):
+			open_arcade_archive(recent)
+
+func open_arcade_archive(path: String) -> void:
+	var issue: String = arcade.load_archive(path)
+	if not issue.is_empty():
+		arcade_status.text = issue
+		return
+	arcade_loader.hide()
+	var settings := ConfigFile.new()
+	settings.set_value("graphics","archive",path)
+	settings.save("user://arcade-graphics.cfg")
+
+func smoke_graphics() -> void:
+	install_arcade_display()
+	assert(get_viewport().disable_3d and arcade.get_viewport().size==Vector2i(224,288))
+	assert(arcade.stars.size()==256 and not arcade.loaded)
+	assert(not arcade.load_archive("res://missing.zip").is_empty())
+	var fixture := PackedByteArray()
+	fixture.resize(8192)
+	fixture[7] = 0x88
+	assert(ArcadeRenderer.pixel_pen(fixture,0,8,0,true)==3)
+	assert(ArcadeRenderer.pixel_pen(fixture,0,0,0,true)==0)
+	fixture[15] = 0x08
+	assert(ArcadeRenderer.pixel_pen(fixture,0,0,0,false)==1)
+	assert(ArcadeRenderer.decode_color(0)==Color.BLACK)
+	assert(ArcadeRenderer.decode_color(255)==Color.WHITE)
+	assert(ArcadeRenderer.digest("abc".to_utf8_buffer())=="a9993e364706816aba3e25717850c26c9cd0d89d")
+	assert(ArcadeRenderer.screen_point(Vector3(0,0,PLAYER_Z))==Vector2(112,265))
+	assert(not arcade.load_archive("res://.gitignore").is_empty())
+	arcade.sprites = fixture
+	arcade.chars = fixture.slice(0,4096)
+	arcade.sprite_lut.resize(256)
+	arcade.char_lut.resize(256)
+	arcade.sprite_lut[3] = 4
+	arcade.colors.resize(32)
+	arcade.colors[4] = Color.RED
+	assert(arcade.decode_tile(0,0,true).get_pixel(8,0)==Color.RED)
+	arcade.sprite_lut[3] = 15
+	assert(arcade.decode_tile(0,0,true).get_pixel(8,0).a==0)
+	arcade.loaded = true
+	start_run()
+	simulate(FRAME_SECONDS,4)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(arcade_loader.visible)
+	print("ARCADE GRAPHICS PASS: native raster, sprite and tile bit order, PROM palette, star register and original-file gate")
+	get_tree().quit()
 
 func material(color: Color, glow: float = 0.0) -> StandardMaterial3D:
 	var key := str(color) + str(glow)
@@ -346,10 +458,8 @@ func sound(name: String) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ENTER and not playing: start_run()
-		if event.physical_keycode == KEY_TAB:
-			flat_view = not flat_view
-			place_camera()
+		if event.physical_keycode == KEY_ENTER and not playing and is_instance_valid(arcade) and arcade.loaded:
+			start_run()
 		if event.physical_keycode == KEY_ESCAPE and playing:
 			playing = false
 			show_intermission("SORTIE ENDED","Press ENTER to start a fresh run")
@@ -360,6 +470,7 @@ func start_run() -> void:
 	shots.clear()
 	bolts.clear()
 	sparks.clear()
+	arcade_bursts.clear()
 	t = 0
 	frame_debt = 0
 	x = 0
@@ -469,7 +580,9 @@ func update_challenge() -> void:
 		e.node.show()
 		e.node.position = challenge_path(int(e.id)/8,q)
 		var tangent: Vector3 = challenge_path(int(e.id)/8,minf(1.0,q+0.018))-e.node.position
-		if tangent.length_squared()>0.00001: e.node.rotation.y = atan2(tangent.x,tangent.z)
+		if tangent.length_squared()>0.00001:
+			e.node.rotation.y = atan2(tangent.x,tangent.z)
+			e.facing = Vector2(tangent.x,tangent.z)
 	if challenge_total==40 and challenge_result<0:
 		var bonus := challenge_bonus(challenge_hits)
 		add_points(bonus)
@@ -597,6 +710,9 @@ func simulate(dt: float, mask: int) -> void:
 			if e.node.visible and (near_ship(e.node.position,0.77,0.64) or near_wingman(e.node.position,0.77,0.64)):
 				lose_ship(e.node.position.x)
 				break
+	for i in range(arcade_bursts.size()-1,-1,-1):
+		arcade_bursts[i].time -= dt
+		if arcade_bursts[i].time<=0: arcade_bursts.remove_at(i)
 	for j in range(sparks.size()-1,-1,-1):
 		var p: Dictionary = sparks[j]
 		p.life -= dt
@@ -630,12 +746,13 @@ func update_foe(e: Dictionary) -> void:
 	var n: Node3D = e.node
 	var age := wave_time-float(e.entry)
 	if age < 0: return
+	var previous := n.position
 	n.show()
 	var side := -1.0 if int(e.id)%2 else 1.0
 	var a := clampf(age/0.95,0,1)
 	var k := smoothstep(0,1,a)
-	var tx := (float(e.col)-float(ROW_SIZE[e.row]-1)*0.5)*1.46+sin(wave_time*1.9)*0.85
-	var tz := -8.2+float(e.row)*1.15
+	var tx := (float(e.col)-float(ROW_SIZE[e.row]-1)*0.5)*1.46-(1.46/16.0)+sin(wave_time*1.9)*0.85
+	var tz := (float(ROW_PIXEL_Y[e.row])-154.51)/12.7
 	n.position = Vector3(tx+(1-k)*side*8.8+sin(a*PI)*side*2.6,sin(a*PI)*1.2,tz-(1-k)*8.0+sin(a*PI)*3.3)
 	var cycle := maxf(8.5,15.0-float(wave)*0.85)
 	var d := fposmod(wave_time + float(e.id)*0.96,cycle)-4.25
@@ -654,6 +771,9 @@ func update_foe(e: Dictionary) -> void:
 	else:
 		n.rotation.z = 0
 		e.emitted = false
+	var direction := n.position-previous
+	if direction.length_squared()>0.00001:
+		e.facing = Vector2(direction.x,direction.z)
 
 func enemy_by_id(id: int) -> Dictionary:
 	for e in foes:
@@ -817,6 +937,9 @@ func lose_ship(hit_x: float = -100.0) -> void:
 		show_intermission("GAME OVER","%d points  /  Hit ratio %.1f%%" % [score,ratio])
 
 func burst(at: Vector3, tint: Color, count: int) -> void:
+	if is_instance_valid(arcade):
+		arcade_bursts.append({"position":at,"time":0.27,"big":count>=9})
+		return
 	for i in count:
 		var a := TAU*float(i)/float(count)
 		var p := box(actors,at,Vector3.ONE*0.18,tint,0.9)
