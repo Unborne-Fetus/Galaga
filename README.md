@@ -1,66 +1,105 @@
-# Galaga arcade study in Godot
+# Galaga — native C reconstruction
 
-The default runs immediately at **224 × 288** with separately drawn,
-built-in pixel art. Godot is the 3D-capable framework for later work;
-the player-facing scene remains nearest-neighbor pixel graphics.
-This is an engine-port work in progress, not yet a verified identical port.
+The active player compiles recovered Galaga game routines as ordinary C.
+It runs the original stage/game task structure with a new SDL host for input,
+graphics and sound. The browser build compiles that same C to WebAssembly.
+There is no game CPU interpreter, instruction decoder, emulator fallback,
+Unity player or dependency on a Steam installation at runtime.
 
-## Run it
+The provided Steam build contains the original **Namco Rev. B** program and
+graphics. All six program-chip CRCs match that revision. The native game code
+starts from [neiderm's Gyaraga C reconstruction](https://github.com/neiderm/arcade),
+with its original MAME platform layer excluded. The new host draws the original
+graphics and synthesizes the three-voice waveform audio. See
+[recovery findings and provenance](native/recovery/README.md).
 
-1. Import `project.godot` in Godot 4 and press **F5**, or open a desktop build.
-2. Press **Enter** or controller **Start**. Use **Left/Right** and **Space**,
-   or the controller's D-pad/stick and **A**. **Esc** ends the run.
-3. Optional: on the title screen, press **F2** and choose **Load original
-   arcade graphics** to select your own Namco Rev. B ZIP. The importer only
-   reads six graphics/PROM files locally; it does not execute ROM code.
-   Choose **Use built-in graphics** to switch back.
+**This is an experimental reconstruction.** Startup, inputs, rendered frames,
+generated PCM and a scripted game session are checked. Complete arcade parity,
+all stages and capture/rescue need further validation. High scores currently
+last for the running session. The previous Godot recreation is preserved in
+[legacy/godot](legacy/godot/) and is excluded from the native builds.
 
-No ROM, decoded sprite sheet, or original audio is distributed. Nothing is
-uploaded. For supported chip names, see [ArcadeGraphics.gd](ArcadeGraphics.gd).
+## Play and controls
 
-## Verify
+[Native builds on main](https://github.com/Unborne-Fetus/Galaga/actions/workflows/native.yml)
+produce Windows, Linux and browser packages. Extract the entire desktop ZIP
+and run `galaga.exe` on Windows or `galaga` on Linux. The graphics and waveforms
+are compiled into the player; no ROM selection, game-data folder or terminal
+argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
+
+| Key | Action |
+| --- | --- |
+| Enter | Start; automatically inserts a credit if needed |
+| Left / Right or A / D | Move |
+| Space or J | Fire |
+| X | Hold for autofire |
+| 5 | Insert a credit |
+| P | Pause / resume |
+| M | Mute / unmute |
+| F11 | Fullscreen |
+| Esc | Close the desktop game; pause in the browser |
+
+The browser page also has touch buttons. Click **Play** once to enable the
+game and audio, then use **Start** or Enter. There is no controller accessory
+configuration.
+
+## Build and modify
+
+Use CMake 3.20+, a C11 compiler and Ninja or another CMake generator:
 
 ```sh
-bash tests/check.sh        # All three checks; fails on runtime errors.
-godot --headless --path . -- --graphics-smoke
-godot --headless --path . -- --cabinet-smoke
-godot --headless --path . -- --smoke
-godot --headless --path . -- --stage1-trace
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native --config Release --parallel 3
+ctest --test-dir build/native -C Release --output-on-failure
+python3 -m unittest discover -s native/tests -p 'test_*.py'
 ```
 
-The graphics check uses synthetic data to test chip layout, color conversion,
-transparent pixels, native raster, stage badges and rejection of invalid
-downloads, console ROMs, and incorrect chip contents. The cabinet test
-covers start, ready, game over, results, top-five initials, restart, and
-dual-fighter shot slots.
-The gameplay test covers scoring, capture/rescue, and Challenging Stages.
-The optional private-archive test exercises the actual game loader and
-a Stage 1 start using your own files:
+SDL 2.30.11 is fetched at a pinned revision when an installed SDL2 package
+is unavailable. Windows builds link SDL statically. For the core and media
+checks without SDL, configure with `-DGALAGA_BUILD_PLAYER=OFF`.
+
+| Source | Recovered behavior |
+| --- | --- |
+| [game_ctrl.c](native/recovered/game_ctrl.c) | Attract, start, player lifecycle, scoring and stage flow |
+| [gg1-2.c](native/recovered/gg1-2.c) | Formation, stage tokens, game task dispatch |
+| [gg1-2_1700.c](native/recovered/gg1-2_1700.c) | Fighters, rockets and attack scheduling |
+| [gg1-3.c](native/recovered/gg1-3.c) | Entry waves and flight tables |
+| [gg1-5.c](native/recovered/gg1-5.c) | Enemy movement, bombs and collisions |
+| [gg1-7.c](native/recovered/gg1-7.c) | Original sound task logic |
+| [native/host](native/host/) | New platform, pixel renderer, audio mixer and SDL player |
+
+These are editable C functions and data structures. Changes rebuild directly
+for the desktop and browser; no ROM patch or emulator is involved.
+
+Build the web player with **Emscripten 4.0.19**:
 
 ```sh
-godot --headless --path . --script tests/arcade_archive_smoke.gd -- /path/to/galaga.zip
+emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+cmake --build build/web --parallel 3
+cp native/web/index.html build/web/index.html
 ```
 
-It does not execute arcade program chips or compare emulator frames.
-See [Arcade parity](docs/arcade-parity.md).
+Serve `index.html`, `galaga.js` and `galaga.wasm` together over HTTP. The build
+uses Asyncify to preserve the recovered C task flow while yielding to the
+browser between frames.
 
-## Desktop builds and releases
+## Verify or reproduce the extracted data
 
-[Galaga desktop release](https://github.com/Unborne-Fetus/Galaga/actions/workflows/release.yml)
-builds x86-64 Windows and Linux ZIPs on pushes to `main` or when run
-manually. Get both ZIPs from the run's **Galaga-Desktop-Packages** artifact.
-A push of a version tag such as `v0.1.0` pointing to a commit on `main`
-also publishes an unofficial GitHub prerelease after checks pass.
-No release is created for ordinary commits or manual runs. Packages
-contain the executable, its matching PCK and setup instructions, not ROMs.
+Normal builds use the reviewed, checked-in C data tables. To reproduce them
+from your own copy of the supplied Steam build:
 
-### Updating
+```sh
+python3 native/tools/extract_steam_assets.py /path/to/GALAGA.zip
+```
 
-The window title and Options screen show your version. On the title screen, press **F2** and click **Check
-for updates** in Options or press **F1** to open the [Galaga
-releases page](https://github.com/Unborne-Fetus/Galaga/releases), including
-prereleases. Download the newer ZIP for your OS, extract it to a new
-folder, and launch it. Your optional arcade archive selection is kept separately. There is no automatic download or installation.
+The extractor also accepts the GALAGA installation folder or `Release_1.dll`.
+It checks the native plugin's SHA-256 and the identified data CRCs before
+writing anything. It extracts **13,088 bytes of graphics and waveforms**;
+the six original program chips are identified but not bundled. The original
+Steam executable, native plugin and Steam libraries are not redistributed.
 
-Tagged builds display the exact version tag; Actions builds on main add a
-short commit ID to the development version.
+Run `galaga_probe --frames 18000` for a scripted session, or add
+`--capture frame.ppm` to inspect its final software-rendered frame. Linux CI
+also checks these paths with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+See [notices and upstream attribution](native/NOTICES.md).

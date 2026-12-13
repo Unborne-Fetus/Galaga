@@ -1,0 +1,96 @@
+{
+  "native_plugin": {
+    "path": "GALAGA_Data/Plugins/Release_1.dll",
+    "size": 505344,
+    "sha256": "5bb94ff88f87835374d865af00686e9f3a4ed03f12963e579a2403a7584c34f8"
+  },
+  "arcade_revision": "Namco Rev. B",
+  "data": [
+    {
+      "name": "waveforms",
+      "file_offset": "0x56710",
+      "size": 256,
+      "crc32": "7a2815b4",
+      "sha256": "079f5fd72fc52bfa9354927ecea9aaba240b1527f1a5951ee15975286b166b3b"
+    },
+    {
+      "name": "palette",
+      "file_offset": "0x56810",
+      "size": 32,
+      "crc32": "54603c6b",
+      "sha256": "5c2d0637794badb9a214324da3fd9ebbcd282a5c0f3a778fe6219fdba1c3b91a"
+    },
+    {
+      "name": "sprite_colors",
+      "file_offset": "0x56830",
+      "size": 256,
+      "crc32": "4a04bb6b",
+      "sha256": "a3e80d099f7bcbfdd9a64239bda2e5e916c696d5dfb9294053bae57c46e184b1"
+    },
+    {
+      "name": "character_colors",
+      "file_offset": "0x56930",
+      "size": 256,
+      "crc32": "59b6edab",
+      "sha256": "6534ac170c6a8b0f567179bb4f24d4ab8337e3561e5f229a7bd9b128d29fed4f"
+    },
+    {
+      "name": "sprites",
+      "file_offset": "0x56a30",
+      "size": 8192,
+      "crc32": "d11e0edf",
+      "sha256": "8bd104956c185d759613e5b8a4e3a4453d5f70584dddc363d550308fc821cb7f"
+    },
+    {
+      "name": "characters",
+      "file_offset": "0x58a30",
+      "size": 4096,
+      "crc32": "58b2f47c",
+      "sha256": "5e68d9567938d80ebba91168f511b1952dba19658a841b73811c947fd6649f98"
+    }
+  ],
+  "programs_identified_but_not_bundled": [
+    {
+      "chip": "gg1-7.2c",
+      "file_offset": "0x64a00",
+      "size": 4096,
+      "crc32": "d016686b",
+      "sha256": "f6b24ea6d3ece28350763f5f5550a1024d0ca23b9b85e5772994ab0558c8cdc1"
+    },
+    {
+      "chip": "gg1-5.3f",
+      "file_offset": "0x65a00",
+      "size": 4096,
+      "crc32": "bb5caae3",
+      "sha256": "a0b63c7983009606a19b7c2e48697a0f48669f977a1a6c21d5ae86f9d96b2620"
+    },
+    {
+      "chip": "gg1-1b.3p",
+      "file_offset": "0x66a00",
+      "size": 4096,
+      "crc32": "ab036c9f",
+      "sha256": "9ade02d66a82d9de7bc890abc035baf4b386ef4f70a600f66f6f5276d6cbb82e"
+    },
+    {
+      "chip": "gg1-2b.3m",
+      "file_offset": "0x67a00",
+      "size": 4096,
+      "crc32": "d9232240",
+      "sha256": "1525f3ef532df040720e8a21accd3930bab94f807d0b873932e150c4c3d0fdde"
+    },
+    {
+      "chip": "gg1-3.2m",
+      "file_offset": "0x68a00",
+      "size": 4096,
+      "crc32": "753ce503",
+      "sha256": "4b0e52ec925d0db9232104bb728f68f2c3969bd125f75f100c4e59bb6780edff"
+    },
+    {
+      "chip": "gg1-4b.2l",
+      "file_offset": "0x69a00",
+      "size": 4096,
+      "crc32": "499fcc76",
+      "sha256": "7c7f796872e1c0e70be2c07e0a1c40b3f1d3a21bcd7018632700a98d29087064"
+    }
+  ]
+}

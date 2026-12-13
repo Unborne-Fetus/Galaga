@@ -1,0 +1,82 @@
+name: Build native Galaga
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Install Linux SDL development files
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Verify the reviewed extracted data
+        run: python -m unittest discover -s native/tests -p 'test_*.py'
+      - name: Configure desktop player
+        run: cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Compile recovered C and native host
+        run: cmake --build build/native --parallel 3
+      - name: Check native gameplay, video and audio
+        run: ctest --test-dir build/native --output-on-failure
+      - name: Package Windows player
+        if: runner.os == 'Windows'
+        run: python native/tools/package_release.py build/native/galaga.exe build/packages/Galaga-Native-Windows.zip
+      - name: Package Linux player
+        if: runner.os == 'Linux'
+        run: python native/tools/package_release.py build/native/galaga build/packages/Galaga-Native-Linux.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Native-${{ runner.os }}
+          path: build/packages/*.zip
+          if-no-files-found: error
+  sanitize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure recovered game checks with sanitizers
+        run: cmake -S . -B build/check -DGALAGA_BUILD_PLAYER=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS=-fsanitize=address,undefined -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined
+      - run: cmake --build build/check --parallel 3
+      - name: Check a full scripted session for invalid memory and arithmetic
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+          ASAN_OPTIONS: detect_leaks=1
+        run: ctest --test-dir build/check --output-on-failure
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.19'
+          actions-cache-folder: emsdk-cache
+      - name: Build compiled C game for browsers
+        run: |
+          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/web --parallel 3
+          cp native/web/index.html build/web/index.html
+      - name: Check the WebAssembly game core
+        run: ctest --test-dir build/web --output-on-failure
+      - name: Stage browser download
+        run: |
+          mkdir -p build/web-package
+          cp build/web/index.html build/web/galaga.js build/web/galaga.wasm native/NOTICES.md build/web-package/
+          python -m zipfile -c build/Galaga-Native-Web.zip build/web-package/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Native-Web
+          path: build/Galaga-Native-Web.zip
+          if-no-files-found: error
