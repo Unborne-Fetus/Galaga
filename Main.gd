@@ -20,6 +20,9 @@ const INTRO_FRAMES := 90
 const READY_FRAMES := 72
 const GAME_OVER_FRAMES := 96
 const RESULTS_FRAMES := 300
+const INITIALS_FRAMES := 1212
+const INITIALS_REPEAT_FRAMES := 8
+const IDLE_CYCLE_FRAMES := 720
 const ROW_SIZE := [4, 8, 8, 10, 10]
 const ROW_PIXEL_Y := [44,60,72,84,96]
 # Object slots by home row, then the five launch convoys (interleaved pairs).
@@ -91,6 +94,17 @@ var score := 0
 var lives := 3
 var wave := 1
 var best := 20000
+var high_scores: Array[Dictionary] = [
+	{"score":20000,"name":"E.E"}, {"score":20000,"name":"R.R"},
+	{"score":20000,"name":"O.O"}, {"score":20000,"name":"C.C"},
+	{"score":20000,"name":"S.S"},
+]
+var score_rank := -1
+var initials := "AAA"
+var initial_slot := 0
+var initials_previous := 0
+var initials_move_delay := 0
+var idle_frames := 0
 var previous_input := 0
 var step_latch := false
 var safe := 0.0
@@ -179,12 +193,13 @@ func install_arcade_display(remembered: bool = true) -> void:
 		if not recent.is_empty() and FileAccess.file_exists(recent):
 			open_arcade_archive(recent)
 
-func open_arcade_archive(path: String) -> void:
+func open_arcade_archive(path: String, remember: bool = true) -> void:
 	var issue: String = arcade.load_archive(path)
 	if not issue.is_empty():
 		arcade_status.text = issue
 		return
 	arcade_loader.hide()
+	if not remember: return
 	var settings := ConfigFile.new()
 	settings.set_value("graphics","archive",path)
 	settings.save("user://arcade-graphics.cfg")
@@ -523,8 +538,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		wants_start = event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER
 		if event.physical_keycode == KEY_ESCAPE and playing:
 			playing = false
-			cabinet_phase = CabinetPhase.IDLE
-			phase_frames = 0
+			go_idle()
 			ship.hide()
 			wingman.hide()
 			beam.hide()
@@ -545,6 +559,8 @@ func start_run(show_intro: bool = false) -> void:
 	arcade_bursts.clear()
 	t = 0
 	cabinet_frames = 0
+	idle_frames = 0
+	score_rank = -1
 	cabinet_phase = CabinetPhase.INTRO if show_intro else CabinetPhase.PLAY
 	phase_frames = INTRO_FRAMES if show_intro else 0
 	frame_debt = 0
@@ -739,6 +755,10 @@ func tick_cabinet(mask: int) -> void:
 	cabinet_frames += 1
 	if cabinet_phase == CabinetPhase.PLAY:
 		simulate(FRAME_SECONDS,mask)
+	elif cabinet_phase == CabinetPhase.IDLE:
+		idle_frames += 1
+	elif cabinet_phase == CabinetPhase.INITIALS:
+		tick_initials(mask)
 	elif phase_frames > 0:
 		phase_frames -= 1
 		if phase_frames == 0:
@@ -752,7 +772,50 @@ func tick_cabinet(mask: int) -> void:
 					cabinet_phase = CabinetPhase.RESULTS
 					phase_frames = RESULTS_FRAMES
 				CabinetPhase.RESULTS:
-					cabinet_phase = CabinetPhase.IDLE
+					begin_initials(mask)
+
+func go_idle() -> void:
+	cabinet_phase = CabinetPhase.IDLE
+	phase_frames = 0
+	idle_frames = 0
+
+func begin_initials(mask: int) -> void:
+	score_rank = -1
+	for i in high_scores.size():
+		if score > int(high_scores[i].score):
+			score_rank = i
+			break
+	if score_rank < 0:
+		go_idle()
+		return
+	high_scores.insert(score_rank,{"score":score,"name":"   "})
+	high_scores.pop_back()
+	initials = "AAA"
+	initial_slot = 0
+	initials_previous = mask
+	initials_move_delay = 0
+	cabinet_phase = CabinetPhase.INITIALS
+	phase_frames = INITIALS_FRAMES
+
+func tick_initials(mask: int) -> void:
+	var edge := mask & ~initials_previous
+	initials_previous = mask
+	phase_frames -= 1
+	var direction := (1 if mask&2 else 0)-(1 if mask&1 else 0)
+	initials_move_delay = maxi(0,initials_move_delay-1)
+	if direction==0:
+		initials_move_delay = 0
+	elif initials_move_delay==0 or (edge&3)!=0:
+		var letter := char(65+posmod(initials.unicode_at(initial_slot)-65+direction,26))
+		initials = initials.substr(0,initial_slot)+letter+initials.substr(initial_slot+1)
+		initials_move_delay = INITIALS_REPEAT_FRAMES
+	if edge&4:
+		initial_slot += 1
+		high_scores[score_rank].name = initials.substr(0,initial_slot).rpad(3)
+	if initial_slot==3 or phase_frames==0:
+		# Cabinet timeout accepts the displayed letters, including defaults.
+		high_scores[score_rank].name = initials
+		go_idle()
 
 func begin_ready() -> void:
 	if not playing: return
@@ -1344,5 +1407,34 @@ func smoke_cabinet() -> void:
 	controller_start.pressed = true
 	_unhandled_input(controller_start)
 	assert(cabinet_phase==CabinetPhase.INTRO and lives==3 and shots_fired==0)
-	print("CABINET PASS: archive gate, keyboard/controller start, intro, ready, dual shot cap, game over, results, restart")
+	check_high_scores()
+	print("CABINET PASS: archive gate, keyboard/controller start, intro, ready, dual shot cap, results, restart and top-five initials")
 	get_tree().quit()
+
+func check_high_scores() -> void:
+	score = 20000
+	begin_initials(0)
+	assert(cabinet_phase==CabinetPhase.IDLE and high_scores[4].score==20000)
+	score = 32500
+	begin_initials(4)
+	assert(cabinet_phase==CabinetPhase.INITIALS and score_rank==0 and high_scores[0].name=="   ")
+	tick_cabinet(4)
+	assert(initial_slot==0)
+	tick_cabinet(1)
+	assert(initials=="ZAA")
+	tick_cabinet(4)
+	assert(initial_slot==1 and high_scores[0].name=="Z  ")
+	tick_cabinet(2)
+	tick_cabinet(4)
+	assert(initial_slot==2 and high_scores[0].name=="ZB ")
+	tick_cabinet(0)
+	tick_cabinet(4)
+	assert(cabinet_phase==CabinetPhase.IDLE and high_scores[0].name=="ZBA")
+	score = 25000
+	begin_initials(0)
+	assert(score_rank==1 and high_scores[0].score==32500 and high_scores[4].score==20000)
+	tick_cabinet(4)
+	tick_cabinet(2)
+	phase_frames = 1
+	tick_cabinet(0)
+	assert(cabinet_phase==CabinetPhase.IDLE and high_scores[1].name=="ABA")

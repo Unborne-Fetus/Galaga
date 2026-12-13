@@ -27,7 +27,11 @@ reference lead, not included as a dependency.
 - Fixed gameplay frame of 16.5 ms (60.606... Hz), derived from the MAME
   board's 384 × 264 raster at 6.144 MHz, independent of display speed.
 - Cabinet sequence: Player 1, Stage 1, Ready after a lost fighter, Game
-  Over, Results, and return to the start prompt. Exact message delays are
+  Over, Results, and a qualifying top-five initials screen. Scores are held
+  for the runtime session, and the idle display alternates with the
+  Galactic Heroes table. Layout and entry behavior follow the
+  [cabinet routines](https://github.com/neiderm/arcade/blob/master/galag/galagao_ASxxx/rom0/gg1-4.s).
+  Exact message delays are
   not yet measured. Results count a paired rocket as one shot, reflecting
   the original two rocket slots, and round the hit ratio to one decimal.
 - Movement alternates one- and two-pixel steps at the fixed board tick.
@@ -50,9 +54,11 @@ reference lead, not included as a dependency.
 - Challenging Stages use the eight cyclic sprite/palette selections and
   paired-versus-staggered entrance patterns identified in the board table.
   Flight curves are not yet measured. Special transformations, cabinet credits, attract mode, two
-  players, high-score initials and original sound/visual matching remain
+  players, the original attract gameplay demo and audio/visual comparison remain
   unfinished. Classic assets are not distributed.
-- Imported sprite, PROM, and character decoding are tested with synthetic data, not actual-ROM captures.
+- Imported sprite, PROM, and character decoding pass synthetic checks and a
+  headless Stage 1 start using a private verified arcade archive. These tests
+  are not a frame-by-frame arcade comparison.
   The 05xx star palette includes the original red/green pulldown resistance.
   Cabinet timing, HUD, starfield latch changes, sprite animation and sound
   still need original hardware comparison.

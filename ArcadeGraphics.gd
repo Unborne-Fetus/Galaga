@@ -154,6 +154,7 @@ static func glyph(character: String) -> int:
 		".": return 0x2a
 		"-": return 0x26
 		"%": return 0x29
+		"!": return 0x2c
 		_: return 0x24
 
 func letters(line: String,pal: int,at: Vector2) -> void:
@@ -198,6 +199,28 @@ static func stage_tokens(stage: int) -> Array[int]:
 	for i in ones: tokens.append(0x36)
 	return tokens
 
+func draw_high_scores(entering: bool, frame: int) -> void:
+	if entering:
+		letters("ENTER YOUR INITIALS !",4,Vector2(32,48))
+		letters("SCORE       NAME",3,Vector2(48,72))
+		letters(str(game.score).lpad(6),3,Vector2(40,88))
+		for i in 3:
+			var pal := 5 if i==game.initial_slot and ((frame>>4)&1)==0 else 3
+			letters(game.initials[i],pal,Vector2(152+8*i,88))
+		letters("TOP 5",4,Vector2(88,144))
+	else:
+		letters("THE GALACTIC HEROES",2,Vector2(32,56))
+		letters("-- BEST 5 --",4,Vector2(56,112))
+	letters("SCORE     NAME",3,Vector2(72,160))
+	var ranks := ["1ST","2ND","3RD","4TH","5TH"]
+	for i in 5:
+		var entry: Dictionary = game.high_scores[i]
+		var y := 176+16*i
+		var pal := 5 if entering and i==game.score_rank else 3
+		letters(ranks[i],pal,Vector2(24,y))
+		letters(str(entry.score).lpad(6),pal,Vector2(64,y))
+		letters(entry.name,pal,Vector2(160,y))
+
 func _process(_dt: float) -> void:
 	if loaded: queue_redraw()
 
@@ -210,6 +233,21 @@ func _draw() -> void:
 	letters("HIGH SCORE",1,Vector2(72,0))
 	letters(str(game.score).pad_zeros(2).lpad(7),3,Vector2(0,8))
 	letters(str(game.best).pad_zeros(2).lpad(7),3,Vector2(80,8))
+	if game.cabinet_phase==Cabinet.Phase.INITIALS:
+		draw_high_scores(true,frame)
+		return
+	if game.cabinet_phase==Cabinet.Phase.IDLE:
+		if game.idle_frames%game.IDLE_CYCLE_FRAMES >= game.IDLE_CYCLE_FRAMES/2:
+			draw_high_scores(false,frame)
+			return
+		letters("GALAGA",0,Vector2(88,32))
+		letters("PUSH START BUTTON",0,Vector2(48,104))
+		letters("1ST BONUS FOR   20000 PTS",5,Vector2(32,136))
+		letters("2ND BONUS FOR   70000 PTS",5,Vector2(32,160))
+		letters("AND FOR EVERY   70000 PTS",5,Vector2(32,184))
+		tile(0x2e,3,Vector2(48,232))
+		letters("1981 NAMCO LTD.",3,Vector2(64,232))
+		return
 	for i in mini(6,maxi(0,game.lives-1)):
 		var at := Vector2(i*16,272)
 		tile(0x49,3,at)
@@ -224,14 +262,6 @@ func _draw() -> void:
 		tile(code,pal,Vector2(col,272))
 		tile(code+1,pal,Vector2(col,280))
 	match game.cabinet_phase:
-		Cabinet.Phase.IDLE:
-			letters("PUSH START BUTTON",0,Vector2(48,104))
-			letters("1ST BONUS FOR   20000 PTS",5,Vector2(32,136))
-			letters("2ND BONUS FOR   70000 PTS",5,Vector2(32,160))
-			letters("AND FOR EVERY   70000 PTS",5,Vector2(32,184))
-			tile(0x2e,3,Vector2(48,232))
-			letters("1981 NAMCO LTD",3,Vector2(64,232))
-			return
 		Cabinet.Phase.INTRO:
 			if game.phase_frames > game.INTRO_FRAMES/2:
 				letters("PLAYER 1",0,Vector2(88,144))

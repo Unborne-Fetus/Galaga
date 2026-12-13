@@ -32,7 +32,15 @@ godot --headless --path . -- --stage1-trace
 The graphics check uses synthetic data to test chip layout, color conversion,
 transparent pixels, native raster, stage badges and rejection of invalid
 downloads, console ROMs, and incorrect chip contents. The cabinet test
-covers start, ready, game over, results, restart, and dual-fighter shot slots.
+covers start, ready, game over, results, top-five initials, restart, and
+dual-fighter shot slots.
 The gameplay test covers scoring, capture/rescue, and Challenging Stages.
-No actual-ROM visual comparison is claimed.
+The optional private-archive test exercises the actual game loader and
+a Stage 1 start using your own files:
+
+```sh
+godot --headless --path . --script tests/arcade_archive_smoke.gd -- /path/to/galaga.zip
+```
+
+It does not execute arcade program chips or compare emulator frames.
 See [Arcade parity](docs/arcade-parity.md).
