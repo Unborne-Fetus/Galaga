@@ -50,7 +50,7 @@ The browser page also has touch buttons. Click **Play** once to enable the
 game and audio, then use **Start** or Enter. There is no controller accessory
 configuration.
 
-## Voxel remaster (0.3.0)
+## Voxel remaster (0.3)
 
 The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
 Its starfield extends to fill the window. Tab switches to the first-person
