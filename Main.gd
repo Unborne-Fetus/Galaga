@@ -8,11 +8,32 @@ const VIOLET := Color("#9a85ff")
 const METAL := Color("#22618c")
 const PLAYER_Z := 8.7
 const WIDTH := 8.8
+# Namco arcade raster: 384 x 264 clocks at 18.432 MHz / 3.
+const FRAME_SECONDS := (384.0 * 264.0) / 6144000.0
 # Bottom two rows: 20 bees. Middle two: 16 butterflies. Top: 4 bosses.
 const ROW_SIZE := [4, 8, 8, 10, 10]
 const STANDBY_POINTS := [150, 80, 50]
 const FLIGHT_POINTS := [400, 160, 100]
 var ship: Node3D
+var wingman: Node3D
+var beam: MeshInstance3D
+var prisoner: Node3D
+var captive_id := -1
+var beam_id := -1
+var beam_center := 0.0
+var captor_chance_at := 14.0
+var capture_time := 0.0
+var rescue_time := 0.0
+var rescue_origin := Vector3.ZERO
+var escaping := false
+var dual := false
+var challenge_hits := 0
+var challenge_total := 0
+var challenge_result := -1.0
+var challenge_intro := 0.0
+var shots_fired := 0
+var hits_landed := 0
+var next_bonus := 20000
 var actors: Node3D
 var camera: Camera3D
 var score_label: Label
@@ -20,12 +41,14 @@ var state_label: Label
 var center_panel: PanelContainer
 var center_title: Label
 var center_note: Label
+var start_button: Button
 var shots: Array[Dictionary] = []
 var bolts: Array[Dictionary] = []
 var foes: Array[Dictionary] = []
 var sparks: Array[Dictionary] = []
 var t := 0.0
 var angle := 0.0
+var frame_debt := 0.0
 var wave_time := 0.0
 var x := 0.0
 var score := 0
@@ -108,6 +131,35 @@ func hull(parent: Node3D, hostile: bool, color: Color) -> Node3D:
 		n.rotate_y(PI)
 	return n
 
+func invader(kind: int, tint: Color) -> Node3D:
+	var n := Node3D.new()
+	actors.add_child(n)
+	var shell := Color("#142849")
+	if kind==0:
+		var shell_cap := crystal(n,Vector3(0,0,-0.08),0.47,0.94,tint,0.24)
+		shell_cap.rotation.x = PI/2
+		for side in [-1.0,1.0]:
+			var fin := box(n,Vector3(side*0.54,0.0,0.06),Vector3(0.34,0.16,0.66),tint,0.17)
+			fin.rotation.y = side*-0.32
+			box(n,Vector3(side*0.28,0.14,-0.23),Vector3(0.2,0.11,0.28),MINT,0.68)
+		box(n,Vector3(0,0.12,0.22),Vector3(0.27,0.12,0.5),shell)
+	elif kind==1:
+		box(n,Vector3(0,0.06,-0.08),Vector3(0.28,0.26,0.67),shell)
+		for side in [-1.0,1.0]:
+			var wing := crystal(n,Vector3(side*0.40,0,0.01),0.39,0.77,tint,0.24)
+			wing.rotation = Vector3(PI/2,side*0.62,0)
+			wing.scale.z = 0.34
+			box(n,Vector3(side*0.46,0.12,0.10),Vector3(0.24,0.12,0.20),AMBER,0.4)
+		box(n,Vector3(0,0.22,0.13),Vector3(0.12,0.11,0.25),PINK,0.58)
+	else:
+		var shell_cap := crystal(n,Vector3(0,0,-0.06),0.32,0.72,tint,0.18)
+		shell_cap.rotation.x = PI/2
+		for side in [-1.0,1.0]:
+			var w := box(n,Vector3(side*0.34,0.0,0.02),Vector3(0.19,0.11,0.45),Color("#579aff"),0.22)
+			w.rotation.y = side*0.35
+		box(n,Vector3(0,0.12,0.11),Vector3(0.19,0.15,0.33),AMBER,0.62)
+	return n
+
 func make_arena() -> void:
 	var environment := WorldEnvironment.new()
 	environment.environment = Environment.new()
@@ -152,6 +204,23 @@ func make_arena() -> void:
 	ship = hull(self,false,BLUE)
 	ship.position = Vector3(0,0,PLAYER_Z)
 	ship.scale = Vector3.ONE * 1.33
+	wingman = hull(self,false,BLUE)
+	wingman.scale = ship.scale
+	wingman.hide()
+	prisoner = hull(self,false,PINK)
+	prisoner.hide()
+	var cone := CylinderMesh.new()
+	cone.height = 1.0
+	cone.top_radius = 0.12
+	cone.bottom_radius = 1.5
+	cone.radial_segments = 12
+	beam = part(self,cone,Vector3.ZERO,MINT)
+	var transparent := StandardMaterial3D.new()
+	transparent.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	transparent.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	transparent.albedo_color = Color(0.30,1.0,0.74,0.31)
+	beam.material_override = transparent
+	beam.hide()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 27.8
@@ -226,6 +295,7 @@ func make_interface() -> void:
 	center_title = add_label(stack,"",40,Color("#f1f9ff"),HORIZONTAL_ALIGNMENT_CENTER)
 	center_note = add_label(stack,"",16,Color("#adbfdb"),HORIZONTAL_ALIGNMENT_CENTER)
 	var start := Button.new()
+	start_button = start
 	start.text = "LAUNCH"
 	start.focus_mode = Control.FOCUS_NONE
 	start.add_theme_font_size_override("font_size",19)
@@ -235,6 +305,7 @@ func make_interface() -> void:
 	refresh_hud()
 
 func show_intermission(title: String, note: String) -> void:
+	start_button.show()
 	center_title.text = title
 	center_note.text = note
 	center_panel.show()
@@ -290,28 +361,58 @@ func start_run() -> void:
 	bolts.clear()
 	sparks.clear()
 	t = 0
+	frame_debt = 0
 	x = 0
 	wave = 1
 	score = 0
 	lives = 3
+	dual = false
+	captive_id = -1
+	beam_id = -1
+	beam_center = 0.0
+	captor_chance_at = 14.0
+	capture_time = 0
+	rescue_time = 0
+	challenge_hits = 0
+	challenge_total = 0
+	challenge_result = -1
+	challenge_intro = 0
+	shots_fired = 0
+	hits_landed = 0
+	next_bonus = 20000
+	escaping = false
+	prisoner.hide()
+	wingman.hide()
+	beam.hide()
 	previous_input = 0
 	safe = 0
 	ship.visible = true
 	ship.position.x = 0
 	playing = true
 	center_panel.hide()
+	start_button.show()
 	spawn_wave()
 	refresh_hud()
 
 func spawn_wave() -> void:
 	wave_time = 0
 	clear_time = 0
+	captor_chance_at = 14.0
+	beam_id = -1
+	beam.hide()
+	challenge_result = -1
+	challenge_intro = 0
+	challenge_hits = 0
+	challenge_total = 0
+	if is_challenge():
+		spawn_challenge()
+		return
 	var index := 0
 	for row in ROW_SIZE.size():
 		for col in ROW_SIZE[row]:
 			var kind := 0 if row == 0 else 1 if row < 3 else 2
 			var tint := Color("#53d176") if kind==0 else Color("#ea5263") if kind==1 else Color("#487bff")
-			var n := hull(actors,true,tint)
+			var n := invader(kind,tint)
 			n.scale = Vector3.ONE * (1.05 if kind==0 else 0.88)
 			n.position = Vector3(0,0,-19)
 			n.hide()
@@ -324,6 +425,71 @@ func spawn_wave() -> void:
 		group_sizes[e.group] += 1
 	sound("wave")
 
+func is_challenge() -> bool:
+	return wave>=3 and wave%4==3
+
+func spawn_challenge() -> void:
+	challenge_intro = 1.1
+	center_title.text = "CHALLENGING STAGE"
+	center_note.text = "40 targets  /  No enemy fire"
+	start_button.hide()
+	center_panel.show()
+	for i in 40:
+		var kind := 1 if i<24 else 2
+		var tint := Color("#ea5263") if kind==1 else Color("#487bff")
+		var n := invader(kind,tint)
+		n.scale = Vector3.ONE * 0.88
+		n.hide()
+		foes.append({"node":n,"id":i,"kind":kind,"hp":1,"dive":true,"color":tint,"entry":1.12+float(i/8)*4.0+float(i%8)*0.15})
+	sound("wave")
+
+func challenge_path(group: int, q: float) -> Vector3:
+	var side := -1.0 if group%2 else 1.0
+	var a := Vector3(side*12,0,-9+group%3)
+	var b := Vector3(side*(-10),1.1,-4.1+float(group))
+	var c := Vector3(side*9,0,8-2*group)
+	var d := Vector3(-side*12,0,-10+group%2)
+	if group==2 or group==4:
+		var mid := Vector3(-side*3,0.7,1.3 if group==2 else -0.7)
+		if q<0.55:
+			return a.bezier_interpolate(Vector3(side*2,1.0,-11),Vector3(-side*8,0,4.4),mid,q/0.55)
+		return mid.bezier_interpolate(Vector3(side*8,1.4,-4),Vector3(-side*4,0,8),d,(q-0.55)/0.45)
+	return a.bezier_interpolate(b,c,d,q)
+
+func update_challenge() -> void:
+	for i in range(foes.size()-1,-1,-1):
+		var e: Dictionary = foes[i]
+		var q := (wave_time-float(e.entry))/2.45
+		if q<0: continue
+		if q>1:
+			e.node.queue_free()
+			foes.remove_at(i)
+			challenge_total += 1
+			continue
+		e.node.show()
+		e.node.position = challenge_path(int(e.id)/8,q)
+		var tangent: Vector3 = challenge_path(int(e.id)/8,minf(1.0,q+0.018))-e.node.position
+		if tangent.length_squared()>0.00001: e.node.rotation.y = atan2(tangent.x,tangent.z)
+	if challenge_total==40 and challenge_result<0:
+		var bonus := challenge_bonus(challenge_hits)
+		add_points(bonus)
+		challenge_result = 2.8
+		center_title.text = "PERFECT" if challenge_hits==40 else "CHALLENGING STAGE"
+		center_note.text = "%02d / 40   •   BONUS %d" % [challenge_hits,bonus]
+		start_button.hide()
+		center_panel.show()
+
+static func challenge_bonus(hit_count: int) -> int:
+	return 10000 if hit_count==40 else 100*hit_count
+
+func add_points(points: int) -> void:
+	score += points
+	best = maxi(best,score)
+	while score>=next_bonus:
+		lives += 1
+		next_bonus = 70000 if next_bonus==20000 else next_bonus+70000
+	refresh_hud()
+
 func key_mask() -> int:
 	var mask := 0
 	var pads := Input.get_connected_joypads()
@@ -334,30 +500,62 @@ func key_mask() -> int:
 	return mask
 
 func _physics_process(dt: float) -> void:
-	if playing and "--smoke" not in OS.get_cmdline_user_args():
-		simulate(dt,key_mask())
+	if not playing: return
+	frame_debt += minf(dt,0.1)
+	while frame_debt >= FRAME_SECONDS and playing:
+		frame_debt -= FRAME_SECONDS
+		simulate(FRAME_SECONDS,key_mask())
 
 func simulate(dt: float, mask: int) -> void:
 	t += dt
 	wave_time += dt
+	if challenge_intro>0.0:
+		challenge_intro = maxf(0.0,challenge_intro-dt)
+		if challenge_intro==0.0:
+			center_panel.hide()
+			start_button.show()
+	if challenge_result>=0:
+		challenge_result -= dt
+		if challenge_result<=0:
+			center_panel.hide()
+			start_button.show()
+			advance_wave()
+		return
 	var move := (1 if mask&2 else 0)-(1 if mask&1 else 0)
-	x = clampf(x+float(move)*11.8*dt,-WIDTH,WIDTH)
+	var capturing := capture_time>0.0
+	if capturing:
+		move = 0
+	x = clampf(x+float(move)*11.8*dt,-WIDTH,WIDTH-(1.05 if dual else 0.0))
 	angle = lerpf(angle,-float(move)*0.29,minf(1.0,dt*14.0))
 	ship.position.x = x
 	ship.rotation.z = angle
 	safe = maxf(0,safe-dt)
-	ship.visible = safe == 0 or int(safe*14)%2==0
-	if (mask&4) and not (previous_input&4) and shots.size()<2:
-		var shot := box(actors,Vector3(x,0.2,PLAYER_Z-0.75),Vector3(0.10,0.1,0.65),MINT,1.3)
-		shots.append({"node":shot})
+	ship.visible = not capturing and (safe == 0 or int(safe*14)%2==0)
+	wingman.visible = dual and ship.visible
+	wingman.position = ship.position+Vector3(1.05,0,0)
+	wingman.rotation.z = ship.rotation.z
+	if not capturing and (mask&4) and not (previous_input&4) and shots.size()<2:
+		for side in (2 if dual else 1):
+			var shot := box(actors,Vector3(x+float(side)*1.05,0.2,PLAYER_Z-0.75),Vector3(0.10,0.1,0.65),MINT,1.3)
+			shots.append({"node":shot})
+			shots_fired += 1
 		sound("shot")
 	previous_input = mask
-	for e in foes:
-		update_foe(e)
+	if is_challenge():
+		update_challenge()
+	else:
+		for e in foes:
+			update_foe(e)
+		update_escorts()
+		update_capture(dt)
 	for p in range(shots.size()-1,-1,-1):
 		var shot: Node3D = shots[p].node
 		shot.position.z -= 27.0*dt
 		if shot.position.z < -13:
+			shot.queue_free()
+			shots.remove_at(p)
+			continue
+		if not is_challenge() and check_prisoner_hit(shot.position):
 			shot.queue_free()
 			shots.remove_at(p)
 			continue
@@ -366,13 +564,20 @@ func simulate(dt: float, mask: int) -> void:
 			var n: Node3D = e.node
 			if n.visible and absf(n.position.x-shot.position.x)<0.58 and absf(n.position.z-shot.position.z)<0.48:
 				e.hp -= 1
+				hits_landed += 1
 				burst(n.position,e.color,6 if e.hp==0 else 3)
 				if e.hp == 0:
-					score += hit_value(e.kind, e.dive or not e.get("settled",false))
-					best = maxi(best,score)
+					if is_challenge():
+						challenge_hits += 1
+						challenge_total += 1
+					else:
+						add_points(hit_value(e.kind,e.dive or not e.get("settled",false), int(e.get("escorts",0))))
+						on_enemy_defeated(e)
 					n.queue_free()
 					foes.remove_at(j)
-					refresh_hud()
+				elif e.kind==0:
+					for mesh in n.get_children():
+						mesh.material_override = material(BLUE,0.24)
 				sound("hit")
 				shot.queue_free()
 				shots.remove_at(p)
@@ -381,16 +586,16 @@ func simulate(dt: float, mask: int) -> void:
 		var b: Dictionary = bolts[j]
 		var n: Node3D = b.node
 		n.position += b.velocity*dt
-		if safe == 0 and near_ship(n.position,0.58,0.46):
-			lose_ship()
+		if safe == 0 and not capturing and (near_ship(n.position,0.58,0.46) or near_wingman(n.position,0.58,0.46)):
+			lose_ship(n.position.x)
 			break
 		if n.position.z>12 or absf(n.position.x)>11:
 			n.queue_free()
 			bolts.remove_at(j)
-	if safe==0 and playing:
+	if safe==0 and playing and not capturing and not is_challenge():
 		for e in foes:
-			if e.node.visible and near_ship(e.node.position,0.77,0.64):
-				lose_ship()
+			if e.node.visible and (near_ship(e.node.position,0.77,0.64) or near_wingman(e.node.position,0.77,0.64)):
+				lose_ship(e.node.position.x)
 				break
 	for j in range(sparks.size()-1,-1,-1):
 		var p: Dictionary = sparks[j]
@@ -400,12 +605,21 @@ func simulate(dt: float, mask: int) -> void:
 		if p.life<=0:
 			p.node.queue_free()
 			sparks.remove_at(j)
-	if foes.is_empty() and playing:
+	if not is_challenge() and foes.is_empty() and playing and rescue_time<=0.0:
 		clear_time += dt
 		if clear_time>0.75:
-			wave += 1
-			spawn_wave()
-			refresh_hud()
+			advance_wave()
+
+func advance_wave() -> void:
+	for shot in shots: shot.node.queue_free()
+	for b in bolts: b.node.queue_free()
+	shots.clear()
+	bolts.clear()
+	captive_id = -1
+	prisoner.hide()
+	wave += 1
+	spawn_wave()
+	refresh_hud()
 
 static func hit_value(kind: int, in_flight: bool, escorts: int = 0) -> int:
 	if kind==0 and in_flight:
@@ -441,10 +655,154 @@ func update_foe(e: Dictionary) -> void:
 		n.rotation.z = 0
 		e.emitted = false
 
+func enemy_by_id(id: int) -> Dictionary:
+	for e in foes:
+		if int(e.id)==id: return e
+	return {}
+
+func update_escorts() -> void:
+	for boss in foes:
+		boss.escorts = 0
+		if boss.kind!=0 or not boss.dive or boss.id==beam_id or boss.id==captive_id: continue
+		var wing_index := 0
+		for e in foes:
+			if e.kind!=1 or int(e.row)!=1 or absf(float(e.col)-(2.0*float(boss.col)+0.5))>0.6 or not e.get("settled",false):
+				continue
+			e.dive = true
+			e.node.position = boss.node.position+Vector3(-0.87 if int(e.col)%2==0 else 0.87,0.0,-0.8)
+			e.node.rotation.z = boss.node.rotation.z
+			wing_index += 1
+		boss.escorts = wing_index
+
+func update_capture(dt: float) -> void:
+	if rescue_time>0:
+		rescue_time = maxf(0,rescue_time-dt)
+		var goal := Vector3(x+1.05,0,PLAYER_Z)
+		prisoner.position = rescue_origin.lerp(goal,smoothstep(0,1,1.0-rescue_time/0.85))
+		if rescue_time==0:
+			dual = true
+			prisoner.hide()
+			wingman.show()
+			x = minf(x,WIDTH-1.05)
+			safe = maxf(safe,0.55)
+		return
+	if escaping:
+		prisoner.position += Vector3(1.8,0,-8.2)*dt
+		if prisoner.position.z<-13 or prisoner.position.x>11:
+			escaping = false
+			prisoner.hide()
+		return
+	var captured := enemy_by_id(captive_id)
+	if not captured.is_empty():
+		prisoner.show()
+		var target: Vector3 = captured.node.position+Vector3(0.0,0.08,-0.79)
+		if capture_time>0:
+			capture_time = maxf(0,capture_time-dt)
+			prisoner.position = Vector3(x,0,PLAYER_Z).lerp(target,smoothstep(0,1,1.0-capture_time/1.05))
+			if capture_time<=0:
+				lives -= 1
+				x = 0.0
+				safe = 1.45
+				refresh_hud()
+		else:
+			prisoner.position = target
+		return
+	var candidate := enemy_by_id(beam_id)
+	if candidate.is_empty() and wave_time>=captor_chance_at and not dual:
+		for e in foes:
+			if e.kind==0 and e.get("settled",false):
+				candidate = e
+				beam_id = e.id
+				beam_center = clampf(x,-7.0,7.0)
+				e.beam_start = wave_time
+				break
+		if candidate.is_empty(): captor_chance_at = wave_time+1.0
+	if candidate.is_empty(): return
+	var elapsed: float = wave_time-candidate.beam_start
+	if elapsed>3.5:
+		candidate.beam_start = -100.0
+		beam_id = -1
+		beam.hide()
+		captor_chance_at = wave_time+15.0
+		return
+	var n: Node3D = candidate.node
+	var hover := Vector3(beam_center,0.1,2.1)
+	if elapsed<0.70:
+		n.position = n.position.lerp(hover,smoothstep(0,0.70,elapsed))
+	elif elapsed>2.62:
+		n.position = hover.lerp(n.position,smoothstep(2.62,3.5,elapsed))
+	else:
+		n.position = hover
+		n.rotation.z = 0
+	candidate.dive = true
+	beam.visible = elapsed>=0.74 and elapsed<=2.62
+	if beam.visible:
+		var length := (PLAYER_Z-hover.z)*smoothstep(0.74,1.20,elapsed)
+		beam.position = hover+Vector3(0,-0.22,length*0.5)
+		beam.rotation.x = -PI/2
+		beam.scale = Vector3(0.82,maxf(length,0.08),0.82)
+		if elapsed>=1.20 and absf(x-beam_center)<1.13 and safe<=0.0:
+			if lives<=1:
+				beam.hide()
+				beam_id = -1
+				captor_chance_at = wave_time+15.0
+				lose_ship(x)
+				return
+			captive_id = beam_id
+			beam_id = -1
+			capture_time = 1.05
+			prisoner.position = ship.position
+			prisoner.show()
+			beam.hide()
+			for b in bolts: b.node.queue_free()
+			bolts.clear()
+			sound("lose")
+
+func check_prisoner_hit(p: Vector3) -> bool:
+	if captive_id<0 or capture_time>0.0 or not prisoner.visible: return false
+	if absf(prisoner.position.x-p.x)>0.48 or absf(prisoner.position.z-p.z)>0.38: return false
+	var owner := enemy_by_id(captive_id)
+	add_points(1000 if owner.get("dive",false) else 500)
+	burst(prisoner.position,PINK,8)
+	hits_landed += 1
+	captive_id = -1
+	prisoner.hide()
+	captor_chance_at = wave_time+15.0
+	return true
+
+func on_enemy_defeated(e: Dictionary) -> void:
+	if e.id==beam_id:
+		beam_id = -1
+		beam.hide()
+		captor_chance_at = wave_time+15.0
+	if e.id!=captive_id: return
+	captive_id = -1
+	rescue_origin = prisoner.position
+	if capture_time>0.0:
+		capture_time = 0.0
+		prisoner.hide()
+		safe = 0.45
+	elif e.dive:
+		rescue_time = 0.85
+		sound("wave")
+	else:
+		escaping = true
+	captor_chance_at = wave_time+15.0
+
 func near_ship(p: Vector3, dx: float, dz: float) -> bool:
 	return absf(p.x-x)<dx and absf(p.z-PLAYER_Z)<dz
 
-func lose_ship() -> void:
+func near_wingman(p: Vector3, dx: float, dz: float) -> bool:
+	return dual and absf(p.x-x-1.05)<dx and absf(p.z-PLAYER_Z)<dz
+
+func lose_ship(hit_x: float = -100.0) -> void:
+	if dual:
+		dual = false
+		wingman.hide()
+		burst(Vector3(x if absf(hit_x-x)<absf(hit_x-x-1.05) else x+1.05,0,PLAYER_Z),BLUE,9)
+		if absf(hit_x-x)<absf(hit_x-x-1.05): x += 1.05
+		safe = 0.45
+		return
 	lives -= 1
 	safe = 1.7
 	burst(ship.position,BLUE,12)
@@ -455,7 +813,8 @@ func lose_ship() -> void:
 	if lives<=0:
 		playing = false
 		ship.hide()
-		show_intermission("GAME OVER","%d points  /  Press ENTER to retry" % score)
+		var ratio := 0.0 if shots_fired==0 else float(hits_landed)*100.0/float(shots_fired)
+		show_intermission("GAME OVER","%d points  /  Hit ratio %.1f%%" % [score,ratio])
 
 func burst(at: Vector3, tint: Color, count: int) -> void:
 	for i in count:
@@ -465,7 +824,7 @@ func burst(at: Vector3, tint: Color, count: int) -> void:
 
 func trace_stage1() -> void:
 	start_run()
-	# Stable 60 Hz, no-input trace; camera and rendering do not enter the record.
+	# Fixed arcade raster cadence, no-input trace; camera and rendering do not enter the record.
 	for frame in 721:
 		if frame%6==0:
 			var snapshot := []
@@ -474,7 +833,7 @@ func trace_stage1() -> void:
 				if n.visible:
 					snapshot.append([e.id,e.kind,snappedf(n.position.x,0.001),snappedf(n.position.z,0.001),e.get("settled",false),e.dive])
 			print(JSON.stringify({"frame":frame,"ship_x":x,"score":score,"lives":lives,"enemies":snapshot}))
-		if playing: simulate(1.0/60.0,0)
+		if playing: simulate(FRAME_SECONDS,0)
 	get_tree().quit()
 
 func smoke() -> void:
@@ -483,21 +842,21 @@ func smoke() -> void:
 	assert(camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
 	assert(camera.is_position_in_frustum(Vector3(8.8,0,8.7)))
 	assert(camera.is_position_in_frustum(Vector3(-8.8,0,-9)))
-	for i in 90: simulate(1.0/60.0,2 if i < 60 else 1)
+	for i in 90: simulate(FRAME_SECONDS,2 if i < 60 else 1)
 	assert(x < WIDTH and x > 0)
 	var reached_score := false
 	assert(hit_value(0,false)==150 and hit_value(0,true,2)==1600)
 	assert(hit_value(1,false)==80 and hit_value(1,true)==160)
 	assert(hit_value(2,false)==50 and hit_value(2,true)==100)
-	simulate(1.0/60.0,4)
-	simulate(1.0/60.0,4)
+	simulate(FRAME_SECONDS,4)
+	simulate(FRAME_SECONDS,4)
 	assert(shots.size()==1)
-	simulate(1.0/60.0,0)
-	simulate(1.0/60.0,4)
+	simulate(FRAME_SECONDS,0)
+	simulate(FRAME_SECONDS,4)
 	assert(shots.size()==2)
 	for i in 7200:
 		if not playing: break
-		simulate(1.0/60.0,(4 if i%9==0 else 0)|(1 if i%180<90 else 2))
+		simulate(FRAME_SECONDS,(4 if i%9==0 else 0)|(1 if i%180<90 else 2))
 		if score>0: reached_score = true
 	assert(reached_score and best>0)
 	flat_view = false
@@ -506,9 +865,89 @@ func smoke() -> void:
 	start_run()
 	for e in foes: e.node.queue_free()
 	foes.clear()
-	for i in 50: simulate(1.0/60.0,0)
+	for i in 50: simulate(FRAME_SECONDS,0)
 	assert(wave==2 and foes.size()==40)
 	for i in 3: lose_ship()
 	assert(not playing and center_title.text=="GAME OVER")
-	print("GALAGA STUDY PASS: 40 enemies, scoring, two shots, movement, wave advance, camera and game over")
+	smoke_arcade_rules()
+	print("GALAGA STUDY PASS: formation, scoring, two-shot input, capture/rescue, dual firing and loss, challenge, bonus ships, cameras")
 	get_tree().quit()
+
+func smoke_arcade_rules() -> void:
+	start_run()
+	wave_time = 14.0
+	for e in foes: update_foe(e)
+	update_capture(0.0)
+	assert(beam_id>=0 and captive_id<0)
+	wave_time += 1.3
+	update_capture(0.0)
+	assert(capture_time>0.0 and captive_id>=0)
+	update_capture(1.06)
+	assert(lives==2 and capture_time==0.0 and prisoner.visible)
+	var boss := enemy_by_id(captive_id)
+	boss.hp = 1
+	var boss_node: Node3D = boss.node
+	safe = 2.0
+	wave_time = 18.5
+	# Search for a natural dive window and put a real projectile on the captor.
+	for i in 900:
+		wave_time += FRAME_SECONDS
+		for e in foes: update_foe(e)
+		if boss.dive:
+			break
+	assert(boss.dive)
+	var fired := box(actors,boss_node.position+Vector3(0,0,0.45),Vector3.ONE*0.1,MINT)
+	shots.append({"node":fired})
+	simulate(FRAME_SECONDS,0)
+	assert(captive_id<0 and rescue_time>0)
+	for i in 55: update_capture(FRAME_SECONDS)
+	assert(dual and wingman.visible and lives==2)
+	simulate(FRAME_SECONDS,4)
+	assert(shots.size()==2)
+	assert(is_equal_approx(shots[1].node.position.x-shots[0].node.position.x,1.05))
+	lose_ship(x+1.05)
+	assert(not dual and lives==2)
+	start_run()
+	add_points(20000)
+	assert(lives==4 and next_bonus==70000)
+	add_points(50000)
+	assert(lives==5 and next_bonus==140000)
+	start_run()
+	for e in foes: e.node.queue_free()
+	foes.clear()
+	wave = 2
+	advance_wave()
+	assert(is_challenge() and wave==3 and foes.size()==40)
+	assert(challenge_bonus(0)==0 and challenge_bonus(39)==3900 and challenge_bonus(40)==10000)
+	for i in 1440: simulate(FRAME_SECONDS,0)
+	assert(lives==3 and score==0 and wave==4 and bolts.is_empty())
+	start_run()
+	for e in foes: e.node.queue_free()
+	foes.clear()
+	wave = 2
+	advance_wave()
+	var bonus_target: Dictionary = foes[0]
+	wave_time = 2.02
+	update_challenge()
+	var target: Vector3 = bonus_target.node.position
+	var shot := box(actors,target+Vector3(0,0,0.46),Vector3.ONE*0.10,MINT)
+	shots.append({"node":shot})
+	simulate(FRAME_SECONDS,0)
+	assert(challenge_hits==1 and challenge_total==1 and score==0)
+	for i in 1440: simulate(FRAME_SECONDS,0)
+	assert(wave==4 and score==100 and lives==3)
+
+	start_run()
+	for e in foes: e.node.queue_free()
+	foes.clear()
+	wave = 2
+	advance_wave()
+	for e in foes: e.node.queue_free()
+	foes.clear()
+	challenge_hits = 40
+	challenge_total = 40
+	challenge_intro = 0.0
+	simulate(FRAME_SECONDS,0)
+	assert(score==10000 and center_title.text=="PERFECT" and challenge_result>0)
+	for i in 175: simulate(FRAME_SECONDS,0)
+	assert(wave==4 and score==10000 and not center_panel.visible)

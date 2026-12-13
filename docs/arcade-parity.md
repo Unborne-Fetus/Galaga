@@ -1,38 +1,50 @@
 # Arcade parity
 
-Target: Namco's 1981 arcade game, **Namco rev. B** (`galaga` in MAME), default
-cabinet settings, single-player. Keep the original horizontal movement and
-portrait playfield in the default view. The alternate camera is cosmetic.
+Target: Namco's 1981 arcade game, Namco rev. B (`galaga` in MAME), default
+cabinet settings, single-player. Gameplay has horizontal movement and a
+portrait playfield in the default view. The angled 3D view is cosmetic.
 
 References: [Namco English operator manual](https://www.arcade-museum.com/manuals-videogames/N/NamcoGalagaEng.pdf#page=9),
-[MAME hardware driver](https://github.com/mamedev/mame/blob/master/src/mame/namco/galaga.cpp),
+[Midway Galaga arcade manual](https://www.arcade-museum.com/manuals-videogames/G/Galaga.pdf#page=15),
+[MAME Galaga hardware driver](https://github.com/mamedev/mame/blob/master/src/mame/namco/galaga.cpp),
 and [Gyaraga disassembly project](https://github.com/neiderm/arcade) as a
 reference lead, not included as a dependency.
 
-## Checkpoint
-- Implemented: five-row, 40-enemy opening grid (4 bosses, 16 butterflies,
-  20 bees), differentiated enemy health and score, independently drawn 3D
-  actors, and no enemy fire during the Stage 1 opening entry.
-- Arcade manual score values captured in tests: bee 50/100, butterfly 80/160,
-  boss 150/400, and boss attack score helper 800 or 1600 with escorts. Escort
-  state is not implemented yet, so those latter awards are not reachable.
-- The two-shot cap and press-to-fire are implemented as a starting model.
-  Input behavior, collision envelopes, exact entry groups, paths, launch frames,
-  formation motion and timing still need measurement against the original.
-- The current stage loop is repeatable for testing, not a reconstruction of
-  the arcade's later stages. Tractor beam, dual fighter, escorts, challenging
-  stages, later-stage progression, extra lives and cabinet/attract behavior
-  remain unimplemented. The synthesized audio and meshes are placeholders for
-  comparison, not verified matches.
+## Implemented and tested in Godot, not yet frame-compared to the arcade
+- 40-enemy opening grid: 4 bosses, 16 butterflies and 20 bees. Three
+  independently shaped 3D meshes. No enemy fire during the Stage 1 entry.
+- Distinct scoring in formation vs. flight. Bosses take two hits with a
+  visible color change; 1–2 escorts alter airborne boss score.
+- Tractor beam takes a ship; defeating the captor during a dive returns the
+  ship to the player. Dual fighters shoot as a pair and can lose one half
+  without costing another reserve. Captive ships are hittable independently.
+- Challenging Stages at 3, 7, 11 and so on, with five formations of eight and
+  no enemy fire, followed by the hit tally and a 10,000-point perfect score.
+  Stage 3 has executable zero-hit, partial-hit and perfect-result checks.
+- Bonus fighter thresholds start at 20,000 and 70,000, then every 70,000.
+- Fixed gameplay frame of 16.5 ms (60.606... Hz), derived from the MAME
+  board's 384 × 264 raster at 6.144 MHz, independent of display speed.
+- Per-run hit ratio, two-shot baseline, game over and restart.
+
+## Remaining parity gaps
+- Exact entry group membership, path coordinates, fire frame/latency,
+  collision envelopes, difficulty progression, escort release and fighter
+  capture/rescue timing need measured original runs. Current trajectories,
+  beam selection and later-stage formations are approximations.
+- Later bonus stages repeat the same route families. Individual stage
+  patterns, special transformations, cabinet credits, attract mode, two
+  players, high-score initials and original sound/visual matching remain
+  unfinished. Classic assets are not distributed.
+- Camera size/audio look acceptable in headless scene checks only; no
+  visual comparison result is claimed.
+- Never label the build with a parity percentage without defined acceptance
+  criteria and a trusted original reference.
 
 ## First reference run
-Record the arcade revision/settings, without distributing its ROM. Capture
-one uninterrupted run from game start through the first wave with frame
-numbers, a no-input opening followed by a separate input-driven run.
-Mark first visible enemy, each cluster's first entry and landing, first dive,
-first enemy shot, and first player shot and scoring event. Establish a common
-frame-zero event and map the arcade playfield to world coordinates before
-comparing. Use the project trace for baseline positions and add assertions
-only when the measured reference supports them. Track score and lives
-separately from positions. Do not label the build exact until these comparisons
-pass for the full game and documented settings.
+Capture one uninterrupted arcade run from game start through Stage 3.
+Include separate no-input and guided capture/rescue runs with frame numbers.
+Mark each group's first entry and landing, first dive, first enemy
+shot, player shots and score transitions. Establish a shared frame-zero
+event and map the arcade 224 × 288 visible area to the Godot world.
+Use `--stage1-trace` for fixed-step positions and add reference assertions
+only once the original data supports them.
