@@ -79,7 +79,14 @@ def main():
         ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
         assert abs(ratio-224/288)<0.002,f'Incorrect mobile aspect: {ratio}'
         before_touch=page.evaluate('Module._galaga_get_player_x()')
-        button=page.locator('[data-key="1"]').bounding_box()
+        left_button=page.locator('[data-key="1"]')
+        left_button.scroll_into_view_if_needed()
+        assert page.locator('nav button').evaluate_all(
+            '(buttons)=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth})'
+        ), 'Phone controls overflow horizontally'
+        button=left_button.bounding_box()
+        assert page.evaluate('([x,y])=>document.elementFromPoint(x,y)?.closest("[data-key]")?.dataset.key==="1"',
+                             [button['x']+button['width']/2,button['y']+button['height']/2]), 'Left control is not hittable'
         page.mouse.move(button['x']+button['width']/2,button['y']+button['height']/2)
         page.mouse.down()
         page.wait_for_function('(before)=>Module._galaga_get_player_x()<before-4',arg=before_touch,timeout=3000)
