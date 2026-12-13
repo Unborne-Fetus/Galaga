@@ -1,4 +1,6 @@
 extends Node2D
+
+const BuiltinArt = preload("res://BuiltinArt.gd")
 ## Native 224 x 288 sprite renderer. No ROMs or decoded art are bundled.
 
 const Cabinet = preload("res://ArcadeCabinetPhase.gd")
@@ -98,10 +100,16 @@ func load_archive(path: String) -> String:
 	queue_redraw()
 	return ""
 
+func use_builtin() -> void:
+	loaded = false
+	cache.clear()
+	queue_redraw()
+
 func texture_for(code: int, palette: int, sprite: bool) -> Texture2D:
 	var key := (1<<16 if sprite else 0)|(code<<6)|palette
 	if not cache.has(key):
-		cache[key] = ImageTexture.create_from_image(decode_tile(code,palette,sprite))
+		var image := decode_tile(code,palette,sprite) if loaded else (BuiltinArt.sprite(code,palette) if sprite else BuiltinArt.character(code,palette))
+		cache[key] = ImageTexture.create_from_image(image)
 	return cache[key]
 
 func decode_tile(code: int, palette: int, sprite: bool) -> Image:
@@ -222,11 +230,11 @@ func draw_high_scores(entering: bool, frame: int) -> void:
 		letters(entry.name,pal,Vector2(160,y))
 
 func _process(_dt: float) -> void:
-	if loaded: queue_redraw()
+	queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(0,0,224,288),Color.BLACK)
-	if not loaded or not is_instance_valid(game): return
+	if not is_instance_valid(game): return
 	var frame: int = game.cabinet_frames
 	draw_stars(frame)
 	letters("1UP",1,Vector2(24,0))
@@ -245,8 +253,9 @@ func _draw() -> void:
 		letters("1ST BONUS FOR   20000 PTS",5,Vector2(32,136))
 		letters("2ND BONUS FOR   70000 PTS",5,Vector2(32,160))
 		letters("AND FOR EVERY   70000 PTS",5,Vector2(32,184))
-		tile(0x2e,3,Vector2(48,232))
-		letters("1981 NAMCO LTD.",3,Vector2(64,232))
+		if loaded:
+			tile(0x2e,3,Vector2(48,232))
+			letters("1981 NAMCO LTD.",3,Vector2(64,232))
 		return
 	for i in mini(6,maxi(0,game.lives-1)):
 		var at := Vector2(i*16,272)
@@ -327,5 +336,5 @@ func draw_beam(p: Vector3,length: float,frame: int) -> void:
 		var t := float(y+1)/float(maxi(1,h))
 		var dx := roundi(t*15)
 		var phase := (y/3+frame/3)%3
-		var color := colors[[10,9,13][phase]]
+		var color: Color = colors[[10,9,13][phase]] if loaded else [Color("#64e6ff"),Color("#9c61fd"),Color("#315fbb")][phase]
 		draw_rect(Rect2(c.x-dx,c.y+y-h/2,dx*2+1,1),color)

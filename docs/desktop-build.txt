@@ -3,11 +3,17 @@ Galaga arcade study (unofficial preview)
 Extract everything in this ZIP into the same folder. Run Galaga.exe on
 Windows or Galaga.x86_64 on Linux. Keep Galaga.pck beside the executable.
 
-Choose OPEN GALAGA ZIP and select your own copy of the 1981 Namco arcade
-Rev. B set, not a console ROM. The game reads only its original graphics
-and palette files locally. No original game files are bundled or uploaded.
+Built-in arcade-style pixel art is ready to play. An original ROM is not
+required. For private comparisons, press F2 on the title screen and select
+Load original arcade graphics to use your own Namco Rev. B arcade ZIP.
+The game reads those graphics locally. No arcade files are bundled or uploaded.
 
 Enter or controller Start begins a game. Left/Right or D-pad/stick moves,
 Space or controller A fires, and Escape ends a run.
 
 This is a fan-made Godot project and not an official Bandai Namco release.
+
+Your version appears in the window title and F2 Options screen. Press F1 or
+choose Check for updates to open the project release list. Download the newer
+ZIP for your OS, extract it to a new folder, and launch it. No update is
+downloaded or installed automatically.

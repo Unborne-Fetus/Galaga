@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Galaga 3D Study"
+config/version="0.1.0-dev"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 

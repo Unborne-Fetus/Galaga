@@ -54,6 +54,7 @@ jobs:
           set -euo pipefail
           engine="$RUNNER_TEMP/godot-desktop/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           "$engine" --version
+          python3 tools/stamp_version.py project.godot "$GITHUB_REF" "$GITHUB_SHA"
           GODOT="$engine" bash tests/check.sh
           export_root="$RUNNER_TEMP/galaga-export"
           mkdir -p "$export_root/windows" "$export_root/linux"
@@ -107,5 +108,5 @@ jobs:
           (cd release-assets && sha256sum --check SHA256SUMS.txt)
           gh release create "$TAG" --verify-tag --prerelease \
             --title "Galaga $TAG" \
-            --notes "Unofficial preview for Windows and Linux. No arcade ROMs are included. Select your own Namco Rev. B arcade ZIP at launch." \
+            --notes "Unofficial preview for Windows and Linux. Built-in pixel art is ready to play, with no ROM required. Import your own Namco Rev. B arcade graphics optionally from the F2 Options menu." \
             release-assets/Galaga-Windows-x86_64.zip release-assets/Galaga-Linux-x86_64.zip release-assets/SHA256SUMS.txt

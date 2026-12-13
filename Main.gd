@@ -1,6 +1,7 @@
 extends Node3D
 
 const ArcadeRenderer = preload("res://ArcadeGraphics.gd")
+const RELEASES_URL := "https://github.com/Unborne-Fetus/Galaga/releases"
 
 const MINT := Color("#89ffe0")
 const BLUE := Color("#45adff")
@@ -137,7 +138,15 @@ func _ready() -> void:
 		# No invented soundtrack in the original-graphics mode.
 		show_intermission("GALAGA", "Push start button")
 
+func build_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version"))
+
+func check_for_updates() -> void:
+	if OS.shell_open(RELEASES_URL) != OK and is_instance_valid(arcade_status) and arcade_loader.visible:
+		arcade_status.text = "Open github.com/Unborne-Fetus/Galaga/releases in your browser."
+
 func install_arcade_display(remembered: bool = true) -> void:
+	get_window().title = "Galaga | v%s | F1: Updates | F2: Options" % build_version()
 	get_viewport().disable_3d = true
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -174,11 +183,31 @@ func install_arcade_display(remembered: bool = true) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation",12)
 	arcade_loader.add_child(col)
-	add_label(col,"GALAGA  /  ORIGINAL ARCADE GRAPHICS",17,MINT,HORIZONTAL_ALIGNMENT_CENTER)
-	arcade_status = add_label(col,"Select your original Galaga arcade ZIP to load its graphics.",14,Color("#d4e3f1"),HORIZONTAL_ALIGNMENT_CENTER)
+	add_label(col,"GALAGA OPTIONS",17,MINT,HORIZONTAL_ALIGNMENT_CENTER)
+	arcade_status = add_label(col,"Built-in graphics are ready. An original arcade ZIP is optional.",14,Color("#d4e3f1"),HORIZONTAL_ALIGNMENT_CENTER)
 	var select := Button.new()
-	select.text = "OPEN GALAGA ZIP"
+	select.text = "Load original arcade graphics"
 	col.add_child(select)
+	var updates := Button.new()
+	updates.name = "CheckForUpdates"
+	updates.text = "Check for updates"
+	updates.pressed.connect(check_for_updates)
+	col.add_child(updates)
+	add_label(col,"v"+build_version(),12,Color("#9eb0c2"),HORIZONTAL_ALIGNMENT_CENTER)
+	var use_builtin := Button.new()
+	use_builtin.text = "Use built-in graphics"
+	use_builtin.pressed.connect(func():
+		arcade.use_builtin()
+		var config := ConfigFile.new()
+		config.save("user://arcade-graphics.cfg")
+		arcade_loader.hide()
+	)
+	col.add_child(use_builtin)
+	var close := Button.new()
+	close.text = "Back to game"
+	close.pressed.connect(arcade_loader.hide)
+	col.add_child(close)
+	arcade_loader.hide()
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -192,6 +221,8 @@ func install_arcade_display(remembered: bool = true) -> void:
 		var recent := str(settings.get_value("graphics","archive",""))
 		if not recent.is_empty() and FileAccess.file_exists(recent):
 			open_arcade_archive(recent)
+			if not arcade.loaded:
+				arcade_status.text = "Saved graphics could not be read. Built-in graphics are ready."
 
 func open_arcade_archive(path: String, remember: bool = true) -> void:
 	var issue: String = arcade.load_archive(path)
@@ -206,8 +237,16 @@ func open_arcade_archive(path: String, remember: bool = true) -> void:
 
 func smoke_graphics() -> void:
 	install_arcade_display(false)
+	assert(not build_version().is_empty())
+	assert(get_window().title == "Galaga | v%s | F1: Updates | F2: Options" % build_version())
+	var updates: Button = arcade_loader.find_child("CheckForUpdates",true,false)
+	assert(updates.text=="Check for updates" and updates.pressed.is_connected(check_for_updates))
+	assert(RELEASES_URL == "https://github.com/Unborne-Fetus/Galaga/releases")
 	assert(get_viewport().disable_3d and arcade.get_viewport().size==Vector2i(224,288))
 	assert(arcade.stars.size()==256 and not arcade.loaded)
+	var builtin_ship: Image = arcade.texture_for(0x06,9,true).get_image()
+	assert(builtin_ship.get_size()==Vector2i(16,16) and builtin_ship.get_pixel(7,6).a==1.0)
+	assert(arcade.texture_for(10,3,false).get_image().get_pixel(2,0).a==1.0)
 	assert(not arcade.load_archive("res://missing.zip").is_empty())
 	var fixture := PackedByteArray()
 	fixture.resize(8192)
@@ -261,7 +300,7 @@ func smoke_graphics() -> void:
 	simulate(FRAME_SECONDS,4)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert(arcade_loader.visible)
+	assert(not arcade_loader.visible)
 	print("ARCADE GRAPHICS PASS: native raster, sprite and tile bit order, PROM palette, star register and original-file gate")
 	get_tree().quit()
 
@@ -532,6 +571,19 @@ func sound(name: String) -> void:
 	p.stream = audio[name]
 	p.play()
 
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(arcade) or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_F1:
+		check_for_updates()
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_F2 and cabinet_phase == CabinetPhase.IDLE:
+		arcade_loader.visible = not arcade_loader.visible
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode == KEY_ESCAPE and arcade_loader.visible:
+		arcade_loader.hide()
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	var wants_start := false
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -546,7 +598,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			show_intermission("SORTIE ENDED","Press ENTER to start a fresh run")
 	elif event is InputEventJoypadButton and event.pressed:
 		wants_start = event.button_index == JOY_BUTTON_START
-	if wants_start and cabinet_phase == CabinetPhase.IDLE and is_instance_valid(arcade) and arcade.loaded:
+	if wants_start and cabinet_phase == CabinetPhase.IDLE and is_instance_valid(arcade) and not arcade_loader.visible:
 		start_run(true)
 		get_viewport().set_input_as_handled()
 
@@ -745,7 +797,7 @@ func key_mask() -> int:
 	return mask
 
 func _physics_process(dt: float) -> void:
-	if not is_instance_valid(arcade) or not arcade.loaded: return
+	if not is_instance_valid(arcade): return
 	frame_debt += minf(dt,0.1)
 	while frame_debt >= FRAME_SECONDS:
 		frame_debt -= FRAME_SECONDS
@@ -1343,15 +1395,16 @@ func smoke_cabinet() -> void:
 	var start_event := InputEventKey.new()
 	start_event.physical_keycode = KEY_ENTER
 	start_event.pressed = true
+	assert(not arcade.loaded and not arcade_loader.visible)
+	var options_key := InputEventKey.new()
+	options_key.physical_keycode = KEY_F2
+	options_key.pressed = true
+	_input(options_key)
+	assert(arcade_loader.visible)
 	_unhandled_input(start_event)
 	assert(cabinet_phase == CabinetPhase.IDLE)
-	arcade.chars.resize(4096)
-	arcade.sprites.resize(8192)
-	arcade.sprite_lut.resize(256)
-	arcade.char_lut.resize(256)
-	arcade.colors.resize(32)
-	arcade.loaded = true
-	arcade_loader.hide()
+	_input(options_key)
+	assert(not arcade_loader.visible)
 	_unhandled_input(start_event)
 	assert(cabinet_phase == CabinetPhase.INTRO and not ship.visible)
 	for i in INTRO_FRAMES: tick_cabinet(4)
@@ -1408,7 +1461,7 @@ func smoke_cabinet() -> void:
 	_unhandled_input(controller_start)
 	assert(cabinet_phase==CabinetPhase.INTRO and lives==3 and shots_fired==0)
 	check_high_scores()
-	print("CABINET PASS: archive gate, keyboard/controller start, intro, ready, dual shot cap, results, restart and top-five initials")
+	print("CABINET PASS: built-in start and optional graphics menu, keyboard/controller start, intro, ready, dual shot cap, results, restart and top-five initials")
 	get_tree().quit()
 
 func check_high_scores() -> void:
