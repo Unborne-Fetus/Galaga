@@ -11,8 +11,10 @@ and [Gyaraga disassembly project](https://github.com/neiderm/arcade) as a
 reference lead, not included as a dependency.
 
 ## Implemented and tested in Godot, not yet frame-compared to the arcade
-- 40-enemy opening grid: 4 bosses, 16 butterflies and 20 bees. Three
-  independently shaped 3D meshes. No enemy fire during the Stage 1 entry.
+- 40-enemy opening grid: 4 bosses, 16 butterflies and 20 bees. Opening
+  convoy membership and order follow the board object-slot table. The first
+  Stage 1 convoy enters in paired, opposite-side launches; later groups
+  in that stage enter in order. Paths and inter-convoy delays remain approximate.
 - Distinct scoring in formation vs. flight. Bosses take two hits with a
   visible color change; 1–2 escorts alter airborne boss score.
 - Tractor beam takes a ship; defeating the captor during a dive returns the
@@ -41,16 +43,19 @@ reference lead, not included as a dependency.
   Source references are not runtime dependencies.
 
 ## Remaining parity gaps
-- Exact entry group membership, path coordinates, fire frame/latency,
+- Exact path coordinates, start-to-start convoy timing, fire frame/latency,
   collision envelopes, difficulty progression, escort release and fighter
   capture/rescue timing need measured original runs. Current trajectories,
   beam selection and later-stage formations are approximations.
-- Later bonus stages repeat the same route families. Individual stage
-  patterns, special transformations, cabinet credits, attract mode, two
+- Challenging Stages use the eight cyclic sprite/palette selections and
+  paired-versus-staggered entrance patterns identified in the board table.
+  Flight curves are not yet measured. Special transformations, cabinet credits, attract mode, two
   players, high-score initials and original sound/visual matching remain
   unfinished. Classic assets are not distributed.
 - Imported sprite, PROM, and character decoding are tested with synthetic data, not actual-ROM captures.
-  Cabinet screen timing, HUD, starfield latch changes, sprite animation frames, beam effect and sound still need original hardware comparison.
+  The 05xx star palette includes the original red/green pulldown resistance.
+  Cabinet timing, HUD, starfield latch changes, sprite animation and sound
+  still need original hardware comparison.
   Audio is not wired into Arcade mode.
 - Never label the build with a parity percentage without defined acceptance
   criteria and a trusted original reference.
@@ -63,3 +68,7 @@ shot, player shots and score transitions. Establish a shared frame-zero
 event and map the arcade 224 × 288 visible area to the Godot world.
 Use `--stage1-trace` for fixed-step positions and add reference assertions
 only once the original data supports them.
+
+Opening formation and challenge table references: [object-to-cell map](https://github.com/neiderm/arcade/blob/master/galag/galagao_ASxxx/rom0/task_man.s) and
+[convoy membership, sprite and entrance controls](https://github.com/neiderm/arcade/blob/master/galag/galagao_ASxxx/rom0/gg1-3.s).
+Star palette electrical data: [MAME Galaga driver](https://github.com/mamedev/mame/blob/master/src/mame/namco/galaga.cpp).

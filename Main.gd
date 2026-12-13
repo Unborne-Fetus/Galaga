@@ -22,6 +22,27 @@ const GAME_OVER_FRAMES := 96
 const RESULTS_FRAMES := 300
 const ROW_SIZE := [4, 8, 8, 10, 10]
 const ROW_PIXEL_Y := [44,60,72,84,96]
+# Object slots by home row, then the five launch convoys (interleaved pairs).
+const BOARD_HOME_IDS := [
+	[0x30,0x34,0x36,0x32],
+	[0x40,0x48,0x50,0x58,0x5a,0x52,0x4a,0x42],
+	[0x44,0x4c,0x54,0x5c,0x5e,0x56,0x4e,0x46],
+	[0x08,0x10,0x18,0x20,0x28,0x2a,0x22,0x1a,0x12,0x0a],
+	[0x0c,0x14,0x1c,0x24,0x2c,0x2e,0x26,0x1e,0x16,0x0e],
+]
+const CONVOY_ORDER := [
+	[0x58,0x28,0x5a,0x2a,0x5c,0x2c,0x5e,0x2e],
+	[0x30,0x50,0x34,0x52,0x36,0x54,0x32,0x56],
+	[0x42,0x4a,0x46,0x4e,0x40,0x48,0x44,0x4c],
+	[0x1a,0x22,0x1e,0x26,0x20,0x18,0x24,0x1c],
+	[0x08,0x10,0x0c,0x14,0x12,0x0a,0x16,0x0e],
+]
+
+static func convoy_slot(board_id: int) -> Vector2i:
+	for group in CONVOY_ORDER.size():
+		var slot: int = CONVOY_ORDER[group].find(board_id)
+		if slot>=0: return Vector2i(group,slot)
+	return Vector2i(-1,-1)
 const STANDBY_POINTS := [150, 80, 50]
 const FLIGHT_POINTS := [400, 160, 100]
 var arcade: Node2D
@@ -182,6 +203,8 @@ func smoke_graphics() -> void:
 	assert(ArcadeRenderer.pixel_pen(fixture,0,0,0,false)==1)
 	assert(ArcadeRenderer.decode_color(0)==Color.BLACK)
 	assert(ArcadeRenderer.decode_color(255)==Color.WHITE)
+	assert(ArcadeRenderer.star_color(63)==Color8(222,222,255))
+	assert(ArcadeRenderer.star_color(0)==Color.BLACK)
 	assert(ArcadeRenderer.digest("abc".to_utf8_buffer())=="a9993e364706816aba3e25717850c26c9cd0d89d")
 	assert(ArcadeRenderer.screen_point(Vector3(0,0,PLAYER_Z))==Vector2(112,265))
 	var path := "user://arcade-import-smoke.zip"
@@ -582,17 +605,39 @@ func spawn_wave() -> void:
 			n.scale = Vector3.ONE * (1.05 if kind==0 else 0.88)
 			n.position = Vector3(0,0,-19)
 			n.hide()
-			var group := 0 if row==0 or (row in [1,2] and col in [3,4]) else 1 if row<3 and col<3 else 2 if row<3 else 3 if row==3 else 4
-			foes.append({"node":n,"id":index,"row":row,"col":col,"kind":kind,"hp":2 if kind==0 else 1,"dive":false,"color":tint,"group":group})
+			var board_id: int = BOARD_HOME_IDS[row][col]
+			var launch := convoy_slot(board_id)
+			var stagger: int = launch.y/2 if wave==1 and launch.x==0 else launch.y
+			var entry := float(launch.x)*1.92+float(stagger)*8.0*FRAME_SECONDS
+			var side := -1.0 if (launch.y%2==1 if wave==1 and launch.x==0 else launch.x in [2,3]) else 1.0
+			foes.append({"node":n,"id":index,"board_id":board_id,"row":row,"col":col,"kind":kind,"hp":2 if kind==0 else 1,"dive":false,"color":tint,"group":launch.x,"entry":entry,"entry_side":side})
 			index += 1
-	var group_sizes := [0,0,0,0,0]
-	for e in foes:
-		e.entry = float(e.group)*1.92+float(group_sizes[e.group])*0.125
-		group_sizes[e.group] += 1
 	sound("wave")
 
 func is_challenge() -> bool:
 	return wave>=3 and wave%4==3
+
+# Board tables at d_challg_stg_dat and d_290E in gg1-3.2m.
+# The route IDs select the original entrance side and pair cadence here;
+# the actual path curves are still approximations.
+const CHALLENGE_ROUTES := [
+	[0x06,0xc6,0x07,0x07,0x47,0x47,0x46,0x46,0x06,0x06],
+	[0x08,0xc8,0x09,0xc9,0x09,0xc9,0x48,0x48,0x08,0x08],
+	[0x0a,0x4a,0x0b,0xcb,0x0b,0xcb,0x0a,0x4a,0x16,0x56],
+	[0x0c,0xcc,0x0d,0x0d,0x4d,0x4d,0x0c,0xcc,0x17,0xd7],
+	[0x0e,0x0e,0x0f,0x0f,0x4f,0x4f,0x0e,0x0e,0x4e,0x4e],
+	[0x10,0x10,0x11,0xd1,0x11,0xd1,0x50,0x50,0x10,0x10],
+	[0x12,0x12,0x13,0x13,0x53,0x53,0x52,0x52,0x12,0x12],
+	[0x14,0xd4,0x15,0x15,0x55,0x55,0x14,0xd4,0x14,0xd4],
+]
+const CHALLENGE_APPEARANCE := [0x1b,0x12,0x6a,0x5d,0x72,0x66,0x54,0x7a]
+
+static func challenge_setup(stage: int, slot: int) -> Vector3i:
+	var index := (stage>>2)&7
+	# The second convoy alternates four green bosses and four common targets.
+	var art: int = 0x08 if slot/8==1 and slot%2==0 else CHALLENGE_APPEARANCE[index]
+	var routes: Array = CHALLENGE_ROUTES[index]
+	return Vector3i(art&0x78,art&7,routes[2*(slot/8)+slot%2])
 
 func spawn_challenge() -> void:
 	challenge_intro = 1.1
@@ -601,22 +646,28 @@ func spawn_challenge() -> void:
 	start_button.hide()
 	center_panel.show()
 	for i in 40:
-		var kind := 1 if i<24 else 2
-		var tint := Color("#ea5263") if kind==1 else Color("#487bff")
+		var setup := challenge_setup(wave,i)
+		var kind := 0 if setup.x==8 else 2
+		var tint := Color("#53d176") if kind==0 else Color("#487bff")
 		var n := invader(kind,tint)
 		n.scale = Vector3.ONE * 0.88
 		n.hide()
-		foes.append({"node":n,"id":i,"kind":kind,"hp":1,"dive":true,"color":tint,"entry":1.12+float(i/8)*4.0+float(i%8)*0.15})
+		var pair_gap := 8.0*FRAME_SECONDS
+		var paired: bool = (CHALLENGE_ROUTES[(wave>>2)&7][2*(i/8)+1]&0x80)!=0
+		var arrival: float = (i%8)/2 * pair_gap if paired else (i%8)*pair_gap
+		foes.append({"node":n,"id":i,"kind":kind,"hp":2 if kind==0 else 1,"dive":true,"color":tint,"entry":1.12+float(i/8)*4.0+arrival,"art_code":setup.x,"art_palette":setup.y,"route":setup.z&0x7f})
 	sound("wave")
 
-func challenge_path(group: int, q: float) -> Vector3:
-	var side := -1.0 if group%2 else 1.0
-	var a := Vector3(side*12,0,-9+group%3)
-	var b := Vector3(side*(-10),1.1,-4.1+float(group))
-	var c := Vector3(side*9,0,8-2*group)
-	var d := Vector3(-side*12,0,-10+group%2)
-	if group==2 or group==4:
-		var mid := Vector3(-side*3,0.7,1.3 if group==2 else -0.7)
+func challenge_path(group: int, route: int, q: float) -> Vector3:
+	var side := -1.0 if route&0x40 else 1.0
+	var index := group
+	var spread := float(index%3)
+	var a := Vector3(side*12,0,-9+spread)
+	var b := Vector3(side*(-10),1.1,-4.1+spread)
+	var c := Vector3(side*9,0,8-2*spread)
+	var d := Vector3(-side*12,0,-10+index%2)
+	if index==2 or index==4:
+		var mid := Vector3(-side*3,0.7,1.3 if index==2 else -0.7)
 		if q<0.55:
 			return a.bezier_interpolate(Vector3(side*2,1.0,-11),Vector3(-side*8,0,4.4),mid,q/0.55)
 		return mid.bezier_interpolate(Vector3(side*8,1.4,-4),Vector3(-side*4,0,8),d,(q-0.55)/0.45)
@@ -633,8 +684,8 @@ func update_challenge() -> void:
 			challenge_total += 1
 			continue
 		e.node.show()
-		e.node.position = challenge_path(int(e.id)/8,q)
-		var tangent: Vector3 = challenge_path(int(e.id)/8,minf(1.0,q+0.018))-e.node.position
+		e.node.position = challenge_path(int(e.id)/8,int(e.route),q)
+		var tangent: Vector3 = challenge_path(int(e.id)/8,int(e.route),minf(1.0,q+0.018))-e.node.position
 		if tangent.length_squared()>0.00001:
 			e.node.rotation.y = atan2(tangent.x,tangent.z)
 			e.facing = Vector2(tangent.x,tangent.z)
@@ -869,9 +920,10 @@ func update_foe(e: Dictionary) -> void:
 	var side := -1.0 if int(e.id)%2 else 1.0
 	var a := clampf(age/0.95,0,1)
 	var k := smoothstep(0,1,a)
-	var tx := (float(e.col)-float(ROW_SIZE[e.row]-1)*0.5)*1.46-(1.46/16.0)+sin(wave_time*1.9)*0.85
+	var tx := (float(e.col)-float(ROW_SIZE[e.row]-1)*0.5)*1.46+sin(wave_time*1.9)*0.85
 	var tz := (float(ROW_PIXEL_Y[e.row])-154.51)/12.7
-	n.position = Vector3(tx+(1-k)*side*8.8+sin(a*PI)*side*2.6,sin(a*PI)*1.2,tz-(1-k)*8.0+sin(a*PI)*3.3)
+	var entry_side: float = e.entry_side if wave==1 else side
+	n.position = Vector3(tx+(1-k)*entry_side*8.8+sin(a*PI)*entry_side*2.6,sin(a*PI)*1.2,tz-(1-k)*8.0+sin(a*PI)*3.3)
 	var cycle := maxf(8.5,15.0-float(wave)*0.85)
 	var d := fposmod(wave_time + float(e.id)*0.96,cycle)-4.25
 	e.settled = a>=1.0
@@ -1087,6 +1139,18 @@ func trace_stage1() -> void:
 func smoke() -> void:
 	start_run()
 	assert(playing and foes.size()==40 and lives==3 and ship.get_child_count()>5)
+	var board_ids := {}
+	var group_sizes := [0,0,0,0,0]
+	var first_pair := 0
+	for e in foes:
+		assert(not board_ids.has(e.board_id))
+		board_ids[e.board_id] = true
+		group_sizes[e.group] += 1
+		if e.entry==0.0:
+			assert(e.board_id in [0x58,0x28])
+			first_pair += 1
+	assert(group_sizes==[8,8,8,8,8] and first_pair==2)
+	assert(convoy_slot(0x30)==Vector2i(1,0) and convoy_slot(0x2e)==Vector2i(0,7))
 	assert(camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
 	assert(camera.is_position_in_frustum(Vector3(8.8,0,8.7)))
 	assert(camera.is_position_in_frustum(Vector3(-8.8,0,-9)))
@@ -1192,6 +1256,12 @@ func smoke_arcade_rules() -> void:
 	advance_wave()
 	for e in foes: e.node.queue_free()
 	foes.clear()
+	assert(challenge_setup(3,0)==Vector3i(0x18,3,0x06))
+	assert(challenge_setup(3,1)==Vector3i(0x18,3,0xc6))
+	assert(challenge_setup(3,8)==Vector3i(0x08,0,0x07))
+	assert(challenge_setup(7,0)==Vector3i(0x10,2,0x08))
+	assert(challenge_setup(11,0)==Vector3i(0x68,2,0x0a))
+	assert(challenge_setup(35,0)==challenge_setup(3,0))
 	assert(convoy_bonus(3)==1000 and convoy_bonus(7)==1000 and convoy_bonus(11)==1500)
 	assert(convoy_bonus(19)==2000 and convoy_bonus(27)==3000 and convoy_bonus(39)==3000)
 	for group in 5:

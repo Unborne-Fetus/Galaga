@@ -35,8 +35,8 @@ static func digest(bytes: PackedByteArray) -> String:
 	ctx.update(bytes)
 	return ctx.finish().hex_encode()
 
-static func chin(sum: int, shift: int, resistors: Array) -> int:
-	var weight := 0.0
+static func chin(sum: int, shift: int, resistors: Array, pulldown: float = 0.0) -> int:
+	var weight := 1.0/pulldown if pulldown>0.0 else 0.0
 	var active := 0.0
 	for i in resistors.size():
 		var value := 1.0 / float(resistors[i])
@@ -125,6 +125,11 @@ func build_star_hits() -> void:
 		var bit := (state ^ (state>>3) ^ (state>>5) ^ (state>>10))&1
 		state = (state>>1)|(bit<<15)
 
+static func star_color(index: int) -> Color:
+	# Red and green have the unused 1k-ohm lane pulled low. Blue does not.
+	var taps := [470.0,220.0]
+	return Color8(chin(index,0,taps,1000.0),chin(index,2,taps,1000.0),chin(index,4,taps))
+
 func draw_stars(frame: int) -> void:
 	# Fixed set/speed for now. The original changes these using video latches.
 	var pre := 22*256
@@ -134,7 +139,7 @@ func draw_stars(frame: int) -> void:
 		if sample>=224*256 or not (hit.z in [0,2]): continue
 		var raw_x := sample%256+16
 		var raw_y := sample>>8
-		var rgb := Color8(chin(hit.y,0,[470.0,220.0]),chin(hit.y,2,[470.0,220.0]),chin(hit.y,4,[470.0,220.0]))
+		var rgb := star_color(hit.y)
 		draw_rect(Rect2(223-raw_y,raw_x,1,1),rgb)
 
 func tile(code: int, pal: int, at: Vector2) -> void:
@@ -265,9 +270,10 @@ func _draw() -> void:
 		if not e.node.visible: continue
 		var kind: int = e.kind
 		var palette := (1 if e.hp==1 else 0) if kind==0 else kind+1
+		var art_code: int = FORMATIONS[kind]
 		if game.is_challenge():
-			kind = 2
-			palette = 3
+			art_code = e.art_code
+			palette = 1 if kind==0 and e.hp==1 else int(e.art_palette)
 		var spread := 6+((frame>>4)&1)
 		var flip_x := false
 		var flip_y := false
@@ -277,7 +283,7 @@ func _draw() -> void:
 			spread = clampi(roundi(radians/(PI/12.0)),0,6)
 			flip_x = direction.x<0
 			flip_y = direction.y>0
-		actor(FORMATIONS[kind]+spread,palette,e.node.position,flip_x,flip_y)
+		actor(art_code+spread,palette,e.node.position,flip_x,flip_y)
 	for shot in game.shots: actor(0x30,0x09,shot.node.position)
 	for shot in game.bolts: actor(0x30,0x0b,shot.node.position,false,true)
 	for fx in game.arcade_bursts:
