@@ -51,8 +51,8 @@ uint16 w_bug_flying_hit_cnt;
  */
 
 // variables
-static uint8 d_str20000[];
-static uint8 d_strSCORE[];
+static uint8 d_str20000[6];
+static uint8 d_strSCORE[5];
 
 // function prototypes
 

@@ -29,8 +29,8 @@ uint8 ds_new_stage_parms[10 + 1];
  ** static external definitions in this file
  */
 // variables
-static const uint8 rank_dip_lut[];
-static const uint8 stg_bmbr_parms[][130];
+static const uint8 rank_dip_lut[4];
+static const uint8 stg_bmbr_parms[4][130];
 
 
 /*=============================================================================

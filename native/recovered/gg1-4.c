@@ -30,8 +30,8 @@ mchn_cfg_t mchn_cfg;
  */
 
 // variables
-static str_pe_t hiscore_scrn_txt[];
-static str_pe_t hiscore_initials_txt[];
+static str_pe_t hiscore_scrn_txt[2];
+static str_pe_t hiscore_initials_txt[4];
 
 
 

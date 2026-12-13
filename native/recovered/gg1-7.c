@@ -48,11 +48,11 @@ static uint8 b_9A80_8[0x0003];
 static uint8 b_9A70_5[0x0003];
 static uint8 b_9A80_00;
 static uint8 b_9A80_01;
-static const uint16 dw_06A9_ndat[];
-static const uint16 d_06C3[];
-static const uint8 d_0703_snd_parms[];
-static const uint8 d_07A6[];
-static uint8 const *d_0748_p_snd_fx[];
+static const uint16 dw_06A9_ndat[13];
+static const uint16 d_06C3[32];
+static const uint8 d_0703_snd_parms[69];
+static const uint8 d_07A6[23];
+static uint8 const *d_0748_p_snd_fx[47];
 
 // function prototypes
 static void c_0375(void);

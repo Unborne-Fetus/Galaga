@@ -57,16 +57,16 @@ static uint8 objs_dspch_ccnt; // probably includes zombie fighter
 static uint8 atkw_seqt[0x56];
 
 // forward declarations
-static const uint8 atkw_chllg_rnd_attrib[];
-static const uint8 atkw_bdrp_enbl[];
-static const uint8 atkw_chlg_spcclr[];
-static const uint8 atkw_oids[];
-static const uint8 atkw_combat_stg_d_idx[][17];
-static const uint8 atkw_challg_stg_d_idx[];
-static const uint8 atkw_combat_stg_dat[];
-static const uint8 atkw_challg_stg_dat[];
-static const t_atkw_mctl_d atkw_mctl_fptn_d[];
-static const uint8 atkw_mctl_cinits[];
+static const uint8 atkw_chllg_rnd_attrib[8];
+static const uint8 atkw_bdrp_enbl[6];
+static const uint8 atkw_chlg_spcclr[8];
+static const uint8 atkw_oids[40];
+static const uint8 atkw_combat_stg_d_idx[4][17];
+static const uint8 atkw_challg_stg_d_idx[8];
+static const uint8 atkw_combat_stg_dat[234];
+static const uint8 atkw_challg_stg_dat[144];
+static const t_atkw_mctl_d atkw_mctl_fptn_d[24];
+static const uint8 atkw_mctl_cinits[36];
 
 // function prototypes
 static void atkw_eclass_init(uint8 *, uint8 *, uint8, uint8);

@@ -51,6 +51,8 @@ The fixed frame period is 16.5 ms; sound tasks run twice per frame.
 Original upstream files and hashes are listed in
 [upstream.json](../recovered/upstream.json). Local corrections:
 
+- Normalize source line endings and complete tentative table bounds using
+  their existing initializer sizes so the same C compiles with MSVC.
 - Make the intended signed 8-bit type explicit across compilers.
 - Declare `flv_init_data` before use for modern C compilers.
 - Size the collision-notification storage to the full 0x9200–0x927f bank.

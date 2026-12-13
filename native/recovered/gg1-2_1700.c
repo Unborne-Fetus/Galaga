@@ -41,11 +41,11 @@ static uint8 const *demo_p_fghtr_mvecs; // pointer to current set of movement ve
 static uint8 fghtr_ctrl_dxflag;         // selection flag for dx increment of fighter movement
 
 // declarations
-static const uint8 demo_fghtr_mvecs_ac[]; // fighter movement vectors, demo, after capture
-static const uint8 demo_fghtr_mvecs_bc[]; // fighter movement vectors, demo, before capture
-static uint8 fmtn_expcon_cinc_bits[][16]; // bitmap table for formation expand/contract movement
-static const uint8 d_bmbr_boss_wingm_idcs[];
-static const uint8 d_1CFD[];
+static const uint8 demo_fghtr_mvecs_ac[33]; // fighter movement vectors, demo, after capture
+static const uint8 demo_fghtr_mvecs_bc[37]; // fighter movement vectors, demo, before capture
+static uint8 fmtn_expcon_cinc_bits[4][16]; // bitmap table for formation expand/contract movement
+static const uint8 d_bmbr_boss_wingm_idcs[6];
+static const uint8 d_1CFD[6];
 
 // function prototypes
 static void fmtn_expcon_comp(uint8, uint8, uint8); // compute formation expand/contract movement

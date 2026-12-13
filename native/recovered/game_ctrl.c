@@ -49,15 +49,15 @@ static uint8 gctl_credit_cnt;
 //static uint8 ds30_susp_plyr_obj_data[0x30]; // c_player_active_switch
 
 // forward declarations
-static const uint8 gctl_bonus_fightr_tiles[][4];
-static const uint8 gctl_score_initd[];
-static const uint8 gctl_str_1up[];
-static const uint8 gctl_str_2up[];
-static const uint8 gctl_str_000[];
-static const uint8 gctl_point_fctrs[];
-static const uint8 gctl_bmbr_enbl_tmrdat[][4];
-static const uint8 d_08CD[][3];
-static const uint8 d_08EB[][3];
+static const uint8 gctl_bonus_fightr_tiles[3][4];
+static const uint8 gctl_score_initd[9];
+static const uint8 gctl_str_1up[3];
+static const uint8 gctl_str_2up[3];
+static const uint8 gctl_str_000[3];
+static const uint8 gctl_point_fctrs[16];
+static const uint8 gctl_bmbr_enbl_tmrdat[11][4];
+static const uint8 d_08CD[10][3];
+static const uint8 d_08EB[10][3];
 
 
 // function prototypes
