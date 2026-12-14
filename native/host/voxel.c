@@ -6,7 +6,9 @@
 typedef struct { float x,y,z; } Vec;
 typedef struct { float x,y,d; } Point;
 typedef struct { Vec origin,velocity; uint64_t born; uint32_t color; } Particle;
-enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58 };
+enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58, SHOT_SLOTS=10, TAIL_POINTS=10 };
+typedef struct { float x,y; } StreakPoint;
+typedef struct { StreakPoint points[TAIL_POINTS]; unsigned used; int wide; } Streak;
 enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR, ARCADE_ACTOR, COCKPIT_HULL };
 static const float COCKPIT_EYE_Y=430.f, COCKPIT_EYE_Z=70.f;
 typedef struct { float x,y,vx,bank,pitch,turn; int tracked; } Motion;
@@ -16,6 +18,7 @@ struct GalagaVoxel {
     int w,h,view;
     size_t capacity;
     Motion motion[64];
+    Streak streaks[SHOT_SLOTS];
     float pivot_x,pivot_y,cos_bank,sin_bank,cos_pitch,sin_pitch,cos_turn,sin_turn;
     float scale, cx, cy, focal, pilot, aim, camera_x, actor_y, actor_z;
     uint64_t flash;
@@ -41,6 +44,10 @@ static uint32_t tint(uint32_t c,unsigned shade) {
 }
 /* Preserve readable rows in a level camera by staging arcade lanes at
    different heights. This is a projection only, not a collision change. */
+static uint32_t lift_color(uint32_t color,unsigned amount) {
+    const unsigned r=(color>>16)&255,g=(color>>8)&255,b=color&255;
+    return 0xff000000u|((r+(255-r)*amount/255)<<16)|((g+(255-g)*amount/255)<<8)|(b+(255-b)*amount/255);
+}
 static float lane_height(float y) {
     float spacing=.0019f*(130.f-y)+.00102f*(80.f-fmaxf(20.f,fminf(132.f,y)));
     return COCKPIT_EYE_Z+fminf(.225f,spacing)*(COCKPIT_EYE_Y-y);
@@ -91,7 +98,10 @@ static void box(GalagaVoxel *v,float x,float y,float z,float w,float h,float dep
     static const unsigned index[6][4]={{4,5,6,7},{3,2,1,0},{0,4,7,3},{1,2,6,5},{0,1,5,4},{3,7,6,2}};
     static const unsigned light[6]={255,122,134,188,153,207};
     Point p[8];
-    for(unsigned i=0;i<8;++i) {
+    static const unsigned corner_mask[6]={0xf0,0x0f,0x99,0x66,0x33,0xcc};
+    unsigned needed=0;
+    for(unsigned k=0;k<6;++k) if(faces&(1u<<k)) needed|=corner_mask[k];
+    for(unsigned i=0;i<8;++i) if(needed&(1u<<i)) {
         unsigned corner=i&3;
         p[i]=project(v,(Vec){x+((corner==1 || corner==2)?w:0),y+((corner>=2)?h:0),z-((i<4)?depth:0)});
     }
@@ -187,11 +197,15 @@ static void ship_hull(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h) 
    Each symbol selects an actual material from that enemy's arcade frame.
    Depth, taper and wing pose are modeled along the flight axis, not
    painted onto a camera-facing card. The overhead arcade path is unchanged. */
-enum { ALIEN_BOSS, ALIEN_BUTTERFLY, ALIEN_BEE, ALIEN_PROFILE_W=17, ALIEN_PROFILE_H=13, ALIEN_DEPTH=14 };
-static const char *const fronts[3][ALIEN_PROFILE_H]={
+enum { ALIEN_BOSS, ALIEN_BUTTERFLY, ALIEN_BEE, ALIEN_SCOUT, ALIEN_DART, ALIEN_GLIDER, ALIEN_PROFILE_W=17, ALIEN_PROFILE_H=13, ALIEN_DEPTH=14 };
+static const char *const fronts[6][ALIEN_PROFILE_H]={
     {".P.............P.",".PS.....S.....SP.",".SSS...SOS...SSS.","..SSS.SSOSSSSSS..","..SSSSSHHHSSSSS..","...SSSHHSHHSSS...","...SSSHSPSHSSS...","..SSSSSHHHSSSSS..","..OSSSSHHHSSSO...","...OSS..O..SSO...","....SS..O..SS....",".....S.....S.....","................."},
     {"..P...........P..","..SO.........OS..","..SS....P....SS..","..SS...HOH...SS..","..SSS.HOHOH.SSS..","...SSSHHHHHSSS...","...OSSOPPPOSSO...","..SSSSSPPPSSSSS..","..SSSSSPHPSSSSS..","...S..OPPPO..S...",".......PPP.......","......P...P......","................."},
     {"......P...P......",".....PO...OP.....","..S...HHOHH...S..",".SS..HHPHPHH..SS.",".SSSSHHHHHHHSSSS.",".SSSSOHHOHHOSSSS.","..SSSSOHHHOSSSS..","....SSOOOOOSS....",".....S.HHH.S.....",".......OOO.......","........O........",".................","................."}
+,
+    {"........P........",".......PHP.......","..S....HHH....S..","..SS..SOHOS..SS..","..SSSSSSOSSSSSS..","..SOOSSSOSSSOOS..","...SSSSOOSSSSS...", ".....SSSHSSS.....",".......SHS.......","........H........",".................",".................","................."},
+    {"..S...........S..","..PS.........SP..","...SP...H...PS...","...SSS.HOH.SSS...","....SSSHHHSSS....","...OSSSOOOSSSO...","..SSSSSOHOSSSSS..","..SSSSSPHPSSSSS..",".......PPP.......",".......S.S.......",".................",".................","................."},
+    {"........P........",".......PHP.......",".......HHH.......","....SSSOHOSSS....","..SSHHSSOSSHHSS..","..SOOSSSOSSSOOS..",".SSSSSSOOOSSSSSS.",".SSSSSSSHSSSSSSS.","...SSSSSHSSSSS...","......SSPSS......",".......S.S.......",".................","................."}
 };
 static uint32_t original_material(const uint32_t *p,int n,uint32_t target) {
     int best=2147483647;
@@ -205,19 +219,12 @@ static uint32_t original_material(const uint32_t *p,int n,uint32_t target) {
     }
     return picked;
 }
-static void alien_hull(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h,unsigned palette,unsigned code) {
-    unsigned type=palette<=1?ALIEN_BOSS:palette==2?ALIEN_BUTTERFLY:ALIEN_BEE;
-    static const uint32_t target[4][4]={
-        {0xff0097ae,0xffffff00,0xffde4700,0xff0097ae},
-        {0xff0068ff,0xffffff00,0xffde4700,0xff0068ff},
-        {0xffff0000,0xffdedeff,0xff0068ff,0xff0068ff},
-        {0xff0068ff,0xffffff00,0xffff0000,0xffffff00}
-    };
-    uint32_t mat[4];
-    for(unsigned i=0;i<4;++i) mat[i]=original_material(p,w*h,target[palette][i]);
-    // Only the modeled silhouette belongs in cockpit. The original overhead
-    // image stays in arcade mode, not as a second visual layer behind the hull.
-    (void)x;(void)y;
+typedef struct { uint8_t ix,d,z,w,h,face,ink,shading; } HullStrip;
+enum { HULL_STRIPS=3072, HULL_DEPTH=ALIEN_DEPTH, HULL_Z=ALIEN_PROFILE_H+4, HULL_X=ALIEN_PROFILE_W+2 };
+typedef struct { unsigned count; HullStrip strips[HULL_STRIPS]; } HullMesh;
+static HullMesh hull_meshes[6][2];
+
+static void bake_hull(HullMesh *mesh,unsigned type,unsigned code) {
     uint8_t cells[ALIEN_DEPTH][ALIEN_PROFILE_H+4][ALIEN_PROFILE_W+2]={{{0}}};
     for(int row=0;row<ALIEN_PROFILE_H;++row) for(int col=1;col<ALIEN_PROFILE_W-1;++col) {
         char feature=fronts[type][row][col];
@@ -239,28 +246,104 @@ static void alien_hull(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h,
         for(int d=from;d<=to;++d)
             cells[d][vz][col+1]=(uint8_t)material;
     }
-    for(int d=1;d<ALIEN_DEPTH;++d)
-    for(int z=1;z<ALIEN_PROFILE_H+3;++z)
-    for(int ix=1;ix<=ALIEN_PROFILE_W;++ix) {
-        unsigned material=cells[d][z][ix];
-        if(!material) continue;
-        unsigned faces=0;
-        if(!cells[d][z+1][ix]) faces|=TOP;
-        if(!cells[d][z-1][ix]) faces|=BOTTOM;
-        if(!cells[d][z][ix-1]) faces|=LEFT;
-        if(!cells[d][z][ix+1]) faces|=RIGHT;
-        if(!cells[d-1][z][ix]) faces|=FRONT;
-        if(d==ALIEN_DEPTH-1 || !cells[d+1][z][ix]) faces|=BACK;
-        if(faces) box(v,v->pivot_x+ix-9.f,v->pivot_y+d-7.f,z-5.f,
-                      1.f,1.f,1.f,mat[material-1],faces);
+    // Recessed chin/wing channels separate the profile into three actual volumes.
+    // Highlights use the hull's own sprite colors; only bevels get extra light.
+    static const int spars[6]={3,2,4,2,3,2};
+    for(int d=5;d<12;++d) for(int sign=-1;sign<=1;sign+=2) {
+        const int tooth=9+sign*(4+(d>=9));
+        if(type==ALIEN_BOSS) {
+            if(d>=8) cells[d][7][tooth]=0;
+            if(d<=10 && cells[d][9][tooth]) cells[d][9][tooth]=(uint8_t)spars[type];
+        } else if(type==ALIEN_BUTTERFLY) {
+            if(d>=8 && cells[d][6][tooth]) cells[d][6][tooth]=(uint8_t)spars[type];
+            if(d>=9) cells[d][7][tooth]=0;
+        } else if(cells[d][9][tooth]) cells[d][9][tooth]=(uint8_t)spars[type];
     }
-    v->stats.enemy_profiles|=1u<<type;
+    uint8_t exposed[HULL_DEPTH][HULL_Z][HULL_X]={{{0}}};
+    uint8_t shading[HULL_DEPTH][HULL_Z][HULL_X]={{{0}}};
+    for(int d=1;d<ALIEN_DEPTH;++d) for(int z=1;z<HULL_Z-1;++z) for(int x=1;x<HULL_X-1;++x) {
+        if(!cells[d][z][x]) continue;
+        unsigned f=0;
+        if(!cells[d][z+1][x]) f|=TOP;
+        if(!cells[d][z-1][x]) f|=BOTTOM;
+        if(!cells[d][z][x-1]) f|=LEFT;
+        if(!cells[d][z][x+1]) f|=RIGHT;
+        if(!cells[d-1][z][x]) f|=FRONT;
+        if(d==HULL_DEPTH-1 || !cells[d+1][z][x]) f|=BACK;
+        exposed[d][z][x]=(uint8_t)f;
+        shading[d][z][x]=(uint8_t)((f&TOP && f&(LEFT|RIGHT|BACK)?1:0)|(f&BOTTOM && z<8?2:0));
+    }
+    /* Merge coplanar runs with the same material. This draws the same unit
+       faces but avoids recalculating each voxel's transforms every frame. */
+    for(int d=1;d<HULL_DEPTH;++d) for(int z=1;z<HULL_Z-1;++z) for(int x=1;x<HULL_X-1;++x) {
+        unsigned bits=exposed[d][z][x], ink=cells[d][z][x],tone=shading[d][z][x];
+        for(unsigned face=TOP;face<=BACK;face<<=1) if(bits&face) {
+            const int along_d=(face==LEFT || face==RIGHT);
+            int run=1;
+            for(;;++run) {
+                const int xx=x+(along_d?0:run),dd=d+(along_d?run:0);
+                if(xx>=HULL_X-1 || dd>=HULL_DEPTH || !(exposed[dd][z][xx]&face) ||
+                   cells[dd][z][xx]!=ink || shading[dd][z][xx]!=tone) break;
+                exposed[dd][z][xx]&=(uint8_t)~face;
+            }
+            if(mesh->count<HULL_STRIPS)
+                mesh->strips[mesh->count++]=(HullStrip){(uint8_t)x,(uint8_t)d,(uint8_t)z,
+                    (uint8_t)(along_d?1:run),(uint8_t)(along_d?run:1),(uint8_t)face,(uint8_t)ink,(uint8_t)tone};
+        }
+    }
+}
+static void alien_hull(GalagaVoxel *v,const uint32_t *p,int w,int h,unsigned palette,unsigned code) {
+    const unsigned type=palette<=1?ALIEN_BOSS:palette==2?ALIEN_BUTTERFLY:palette==3?ALIEN_BEE:palette-1;
+    static const uint32_t target[7][4]={
+        {0xff0097ae,0xffffff00,0xffde4700,0xff0097ae},
+        {0xff0068ff,0xffffff00,0xffde4700,0xff0068ff},
+        {0xffff0000,0xffdedeff,0xff0068ff,0xff0068ff},
+        {0xff0068ff,0xffffff00,0xffff0000,0xffffff00},
+        {0xff23e983,0xffeeffff,0xffff7d34,0xfffeff00},
+        {0xffaabff1,0xfff8ffff,0xff1459ed,0xffff4624},
+        {0xffef8e34,0xffecdf39,0xffed2f45,0xfffaffcf}
+    };
+    uint32_t mat[4];
+    for(unsigned i=0;i<4;++i) mat[i]=original_material(p,w*h,target[palette][i]);
+    HullMesh *mesh=&hull_meshes[type][code&1];
+    if(!mesh->count) bake_hull(mesh,type,code);
+    for(unsigned i=0;i<mesh->count;++i) {
+        const HullStrip *s=&mesh->strips[i];
+        uint32_t ink=mat[s->ink-1];
+        if(s->shading&1) ink=lift_color(ink,42);
+        if(s->shading&2) ink=tint(ink,214);
+        box(v,v->pivot_x+s->ix-9.f,v->pivot_y+s->d-7.f,s->z-5.f,
+            s->w,s->h,1.f,ink,s->face);
+    }
+    if(type<3) v->stats.enemy_profiles|=1u<<type;
+    else ++v->stats.special_hulls;
+}
+/* A trail stores only previously visible projectile centers. It cannot lead
+ * the shot, draw a new hazard, or connect two different uses of a sprite slot. */
+static void streak_step(GalagaVoxel *v,const GalagaFrame *f) {
+    for(unsigned j=0;j<SHOT_SLOTS;++j) {
+        const unsigned slot=0x64+j*2;
+        Streak *s=&v->streaks[j];
+        const float x=(float)f->positions[slot]-8.f;
+        const float y=(float)f->positions[slot+1]-32.f+256.f*(f->attributes[slot+1]&1);
+        const int wide=j<2 && (f->attributes[slot]&8);
+        if(!f->positions[slot] || (f->attributes[slot+1]&2) || x<0.f || x>=224.f || y<1.f || y>=287.f) {
+            s->used=0;continue;
+        }
+        if(s->used && (fabsf(x-s->points[0].x)>10.f || fabsf(y-s->points[0].y)>14.f || s->wide!=wide ||
+            (j<2 && y>s->points[0].y+2.f) || (j>=2 && y<s->points[0].y-2.f))) s->used=0;
+        s->wide=wide;
+        if(s->used<TAIL_POINTS) ++s->used;
+        for(unsigned i=s->used-1;i>0;--i) s->points[i]=s->points[i-1];
+        s->points[0]=(StreakPoint){x,y};
+    }
 }
 void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     if(v->started && v->last==f->number) return;
     if(!v->started || f->number<v->last) {
         v->camera_x=112.f; v->emitted=0; v->blasts=0;
         v->last_shots=0; v->flash=0; memset(v->motion,0,sizeof(v->motion));
+        memset(v->streaks,0,sizeof(v->streaks));
     }
     unsigned ship=f->positions[0x62];
     float target=ship>=16 && ship<=238?ship-8.f:112.f;
@@ -271,6 +354,7 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     uint64_t new_blasts=f->blast_mask&~v->blasts;
     v->blasts=f->blast_mask;
     motion_step(v,f);
+    streak_step(v,f);
     for(unsigned slot=0;slot<128 && new_blasts;slot+=2) {
         uint64_t bit=UINT64_C(1)<<(slot/2);
         if(!(new_blasts&bit)) continue;
@@ -360,6 +444,18 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         }
         float x=side?161.f:112.f-edge_x;
         box(v,x,263.f,1.f,length,28.f,4.f,0xff101d31,ALL);
+        const float hull_edge=112.f+sign*edge_x*.66f;
+        const float corner=112.f+sign*(edge_x-2.f);
+        panel_quad(v,(Vec){hull_edge,258.5f,2.5f},(Vec){corner,244.f,2.5f},
+                     (Vec){corner,273.f,2.5f},(Vec){hull_edge,277.f,2.5f},0xff1c2c49);
+        spar(v,hull_edge,254.f,corner,239.f,1.1f,0xff364c64);
+        spar(v,hull_edge,252.2f,corner,237.2f,.38f,0xff78a8a5);
+        for(int pad=0;pad<5;++pad) {
+            float t=(pad+1)/7.f;
+            const float xx=hull_edge+(corner-hull_edge)*t,yy=260.f-15.f*t;
+            box(v,xx-1.5f,yy,4.f,3.f,3.0f,2.5f,0xff384456,ALL);
+            box(v,xx-1.2f,yy+.2f,5.5f,2.4f,.55f,.5f,pad%2==0?0xffd39454:0xff598ca5,ALL);
+        }
         float console_x=side?168.f:16.f;
         box(v,console_x,264.f,3.f,40.f,15.f,3.f,0xff31465a,ALL);
         box(v,console_x+2.f,266.f,4.f,36.f,9.f,1.f,0xff070f22,ALL);
@@ -409,6 +505,7 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         ++v->stats.radar_contacts;
     }
     const float own=91.f+v->aim*(40.f/224);
+    if(frame->dual_fighter) box(v,own+2.6f,280.5f,5.4f,1.35f,1.3f,.6f,0xffece8b7,ALL);
     box(v,own-1.f,281.f,5.2f,2.f,.75f,.6f,0xffece8b7,ALL);
     box(v,own-.45f,280.2f,5.3f,.9f,1.8f,.6f,0xffece8b7,ALL);
     if(frame->number<v->flash) {
@@ -425,6 +522,27 @@ static void beam_voxel(int x,int y,uint32_t color,void *user) {
     }
     box(v,(float)x,(float)y,0.f,1.f,1.f,1.f,color,ALL);
     ++v->stats.beam_pixels;
+}
+static void render_streaks(GalagaVoxel *v,int pilot) {
+    const Motion still={0};
+    set_pose(v,&still,0,0);
+    for(unsigned j=0;j<SHOT_SLOTS;++j) {
+        const Streak *s=&v->streaks[j];
+        if(s->used<3) continue;
+        const int enemy=j>=2;
+        uint32_t ink=enemy?0xffed5b39:0xff58c7ff;
+        for(unsigned n=1;n<s->used;++n) {
+            const StreakPoint p=s->points[n],q=s->points[n-1];
+            const uint32_t shade=tint(ink,enemy?112-n*9:135-n*11);
+            const float ox=p.x+(q.x-p.x)*.20f,oy=p.y+(q.y-p.y)*.20f;
+            const float w=enemy?(n<=3?1.8f:.85f):(n<=3?1.55f:.8f);
+            v->view=pilot?COCKPIT_ACTOR:ARCADE;
+            if(pilot) {v->actor_y=oy;v->actor_z=lane_height(oy);}
+            for(unsigned side=0;side<=(unsigned)s->wide;++side)
+                box(v,ox-w*.5f+side*16.f,oy,0,w,1.05f,1.5f,shade,ALL);
+            ++v->stats.trail_segments;
+        }
+    }
 }
 static void render_particles(GalagaVoxel *v,uint64_t frame) {
     unsigned count=v->emitted<PARTICLES?v->emitted:PARTICLES;
@@ -495,6 +613,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     const Motion beam_still={0};
     set_pose(v,&beam_still,0.f,0.f);
     galaga_beam_pixels(f,beam_voxel,v);
+    render_streaks(v,pilot);
     uint32_t sprite[1024];
     for(unsigned i=0;i<128;i+=2) {
         int x,y,sw,sh;
@@ -519,7 +638,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
                 v->view=COCKPIT_HULL;
                 ++v->stats.front_hulls;
                 unsigned palette=f->sprites[i+1]&63;
-                if(i<0x60 && palette<4) alien_hull(v,sprite,x,y,sw,sh,palette,f->sprites[i]);
+                if(i<0x60 && palette<7) alien_hull(v,sprite,sw,sh,palette,f->sprites[i]);
                 else ship_hull(v,sprite,x,y,sw,sh);
                 continue;
             }

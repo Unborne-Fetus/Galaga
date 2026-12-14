@@ -511,6 +511,50 @@ void f_19B2(void)
 ;;---------------------------------------------------------------------------*/
 void f_1A80(void)
 {
+    // Source: the cabinet's f_1A80 special-squad launch routine.
+    static const uint16 paths[]={0x04ea,0x0473,0x04ab};
+    static const uint8 points[]={30,10,20};
+    static const uint8 bitmap[]={0xbd,0xb8,0xbc};
+    if (b_bugs_actv_nbr>=ds_new_stage_parms[0x0a]) return;
+    if (!plyr_actv.squad_launch_tmr) {
+        unsigned lead;
+        for(lead=8;lead<0x30;lead+=2) if(sprt_mctl_objs[lead].state==STAND_BY) break;
+        if(lead==0x30) {
+            for(lead=0x40;lead<0x60;lead+=2) if(sprt_mctl_objs[lead].state==STAND_BY) break;
+            if(lead==0x60) return;
+        }
+        const unsigned type=(plyr_actv.stg_ct/4)%3;
+        plyr_actv.squad_lead=(uint8)lead;
+        plyr_actv.squad_saved_color=mrw_sprite.cclr[lead].b1;
+        plyr_actv.squad_saved_code=mrw_sprite.cclr[lead].b0&0xf8;
+        plyr_actv.squad_color=(uint8)(type+4);
+        plyr_actv.squad_launch_tmr=0xc0;
+        b_9AA0[0x12]=plyr_actv.squad_color;
+        return;
+    }
+    const unsigned lead=plyr_actv.squad_lead;
+    if(lead>=0x60 || sprt_mctl_objs[lead].state!=STAND_BY || (sprt_hit_notif[lead]&0x80)) {
+        task_actv_tbl_0[0x04]=0;
+        return;
+    }
+    if(++plyr_actv.squad_launch_tmr) {
+        mrw_sprite.cclr[lead].b1=(plyr_actv.squad_launch_tmr&0x10)?plyr_actv.squad_color:plyr_actv.squad_saved_color;
+        return;
+    }
+    if(!task_actv_tbl_0[0x15]) { plyr_actv.squad_launch_tmr=0xe0;return; }
+    const unsigned variant=plyr_actv.squad_color-4;
+    if(variant>=3) {task_actv_tbl_0[0x04]=0;return;}
+    bmbr_setup_fltq_drone((uint8)lead,paths[variant]);
+    if(sprt_mctl_objs[lead].state!=HOMING) {
+        plyr_actv.squad_launch_tmr=0xe0;
+        return;
+    }
+    plyr_actv.squad_remaining=3;
+    plyr_actv.squad_points=points[variant];
+    plyr_actv.squad_bitmap=bitmap[variant];
+    mrw_sprite.cclr[lead].b0=(uint8)(0x56+variant*8);
+    mrw_sprite.cclr[lead].b1=plyr_actv.squad_color;
+    task_actv_tbl_0[0x04]=0;
 
 }
 

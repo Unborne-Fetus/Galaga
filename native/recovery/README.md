@@ -106,5 +106,8 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
 - The one-player tractor beam, rescue, and paired fighter are playable and have
   ordinary-input regressions; their movement and exact arcade timing still
   need independent cabinet comparisons. Two-player capture is not enabled.
+- Recover the special-squad selection and flight tokens (flash, split, return)
+  using the original stage parameters and ROM tables. Regression play reaches
+  Stage 4 and sees both transient clones join the leader.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

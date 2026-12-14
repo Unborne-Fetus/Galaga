@@ -77,6 +77,10 @@ The remastered audio interpolates the original voice waveforms, separates them
 gently in stereo, and places synthesized explosions on the matching side.
 The original audio option retains the cabinet PCM mix.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
+The cockpit has an adaptive render buffer that can trade resolution for frame
+pacing during sustained load without changing the arcade simulation. Ship
+surface strips are cached to reduce geometry work. Projectiles leave short
+trails built from their actual positions. Original pixels are unchanged.
 The camera button mirrors Tab for touch devices. The cockpit radar marks actual
 enemy contacts by family and excludes debris and shots.
 
@@ -89,6 +93,12 @@ fighter docks to your right and fires with you. The original-pixel view
 uses the cabinet beam tiles; the two remaster views draw the beam in voxels.
 Approach, return, and docking timings are not cycle-accurate comparisons to
 the original cabinet.
+
+## Special diving formations
+
+On eligible combat stages, a flashing attacker can split into three craft.
+The formation uses the cabinet's recovered wave patterns and bonus values;
+shoot the entire group to earn its round bonus.
 
 ## Build and modify
 

@@ -4,7 +4,7 @@
 #include <string.h>
 
 static GalagaVoxel *scene;
-static unsigned seen, profiles;
+static unsigned trail,seen, profiles;
 static int errors;
 static const char *capture;
 static void check(int value,const char *message) {
@@ -54,6 +54,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
         GalagaVoxelStats s=galaga_voxel_stats(scene);
         if(s.actors && s.hud_pixels) seen|=1;
         if(s.player_shot_pixels) seen|=2;
+        if(s.trail_segments) trail=1;
         if(s.enemy_shot_pixels) seen|=4;
         if(s.particle_min_z<-.1f && s.particle_max_z>.1f) seen|=8;
         if(s.banked_player) seen|=32;
@@ -112,6 +113,7 @@ int main(int argc,char **argv) {
     check((seen&1)!=0,"recovered actors and HUD decoded");
     check((seen&2)!=0,"player projectiles use voxel geometry");
     check((seen&4)!=0,"enemy projectiles use voxel geometry");
+    check(trail,"actual moving projectiles leave a voxel trail");
     check((seen&8)!=0,"recovered explosions emit into both directions of depth");
     check((seen&16)!=0,"both camera render paths exercised");
     check((seen&32)!=0,"moving player fighter banks");

@@ -156,6 +156,8 @@ typedef struct
     uint8 mcfg_bonus;         // mach_cfg_bonus[0]...load at game start ... $9980
     uint8 plyr_swap_tmr;      // game_tmr_2, player1/2 switch
     uint8 plyr_nbr;           // 0==plyr1, 1==plyr2
+    uint8 squad_saved_color, squad_color, squad_saved_code, squad_remaining;
+    uint8 squad_points, squad_bitmap;
     uint8 squad_launch_tmr;   // timer for launching special (three ship) attack squadron
     uint8 atkwv_enbl;         // 0 when respawning fighter
     uint8 enmy_ct;            // b_bugs_actv_nbr

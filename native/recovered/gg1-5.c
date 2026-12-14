@@ -433,6 +433,40 @@ static const uint8 flv_d_0454[] = { // capture mode boss
 };
 
 
+// Special formations, sourced from the recovered arcade flight script.
+static const uint8 flv_b_d0473[] = {
+    0x12,0x18,0x1e,0x12,0x00,0x08,0xf2,W2B(0x0499),
+    0x00,0x00,0x0a,0xf2,W2B(0x0499),0x00,0x00,0x0a,
+    0x12,0x00,0x2c,0x12,0xfb,0x26,0x12,0x00,0x02,0xfc,
+    0x2e,0x12,0xfa,0x3c,0xfa,W2B(0x039e),0xfd,W2B(0x0363)
+};
+static const uint8 flv_b_d0499[] = {
+    0x12,0x00,0x2c,0x12,0xfb,0x26,0x12,0x00,0x02,0xfc,
+    0x2e,0x12,0xfa,0x18,0x12,0x00,0x10,0xff
+};
+static const uint8 flv_b_d04ab[] = {
+    0x12,0x18,0x13,0xf2,W2B(0x04c6),0x00,0x00,0x08,0xf2,W2B(0x04cf),
+    0x00,0x00,0x08,0x12,0x18,0x0b,0x12,0x00,0x34,0x12,0xfb,0x26,0xfd,W2B(0x0358)
+};
+static const uint8 flv_b_d04c6[] = {0x12,0x00,0x10,0x12,0x18,0x0b,0xfd,W2B(0x04d8)};
+static const uint8 flv_b_d04cf[] = {0x12,0x00,0x08,0x12,0x18,0x0b,0x12,0x00,0x06};
+static const uint8 flv_b_d04d8[] = {
+    0x12,0x00,0x22,0x12,0xfb,0x26,0x12,0x00,0x02,0xfc,
+    0x2e,0x12,0xfa,0x18,0x12,0x00,0x20,0xff
+};
+static const uint8 flv_b_d04ea[] = {
+    0x12,0x18,0x1e,0x12,0x00,0x14,0xf2,W2B(0x0502),
+    0x12,0x00,0x08,0xf2,W2B(0x0502),
+    0x12,0x00,0x18,0x12,0xfb,0x26,0xfd,W2B(0x0358)
+};
+static const uint8 flv_b_d0502[] = {
+    0x12,0xe2,0x01,0xf3,0x08,0x07,0x06,0x05,0x04,0x03,0x02,0x01,0xf5,
+    0x23,0x00,0x48,0xff
+};
+_Static_assert(sizeof flv_b_d0473==0x0499-0x0473 && sizeof flv_b_d04ab==0x04c6-0x04ab &&
+               sizeof flv_b_d04d8==0x04ea-0x04d8 && sizeof flv_b_d04ea==0x0502-0x04ea,
+               "Special formations must preserve the original flight script offsets.");
+
 /************************************/
 uint8 flv_get_data(uint16 phl)
 {
@@ -1219,7 +1253,14 @@ static uint8 hitd_dspchr(uint8 AF, uint8 E, uint8 HL)
 
             // color map 1 ... blue boss hit once
             // else
-            if ( 0x01 != mrw_sprite.cclr[HL].b1 ) // color map 1 ... blue boss hit once
+            if(plyr_actv.squad_remaining && mrw_sprite.cclr[HL].b1==plyr_actv.squad_color &&
+               (HL==plyr_actv.squad_lead || (HL&0x38)==0x38)) {
+                if(!--plyr_actv.squad_remaining) {
+                    ds_bug_collsn[0x0f]+=plyr_actv.squad_points;
+                    sprt_hit_notif[HL]=plyr_actv.squad_bitmap;
+                } else sprt_hit_notif[HL]=0x81;
+            }
+            else if ( 0x01 != mrw_sprite.cclr[HL].b1 ) // color map 1 ... blue boss hit once
             {
                 // jp   nz,l_07DB
 
@@ -1636,9 +1677,11 @@ static void mctl_fltpn_dspchr(uint8 mpidx)
                 break;
             }
 
-            case 0xF5: // _0942 (0A): ?
+            case 0xF5: // Return a diving clone to ordinary pattern motion.
             {
-                break; //jp   j_090E_flite_path_init
+                sprt_mctl_objs[mctl_mpool[mpidx].b10].state=PTRN_CTL;
+                ++pHLdata;
+                break;
             }
 
             case 0xF4: // _0A53 (0B): capture boss diving
@@ -1723,9 +1766,27 @@ static void mctl_fltpn_dspchr(uint8 mpidx)
                 break; // jp   l_0BFF_flite_pth_skip_load
             }
 
-            case 0xF2: // _097B (0D): special clone attacker
+            case 0xF2: // Split a special attacker into another sprite and flight slot.
             {
-                break; // jp   j_090E_flite_path_init
+                int sprite=0x38,pool=11;
+                while(sprite<0x40 && sprt_mctl_objs[sprite].state!=INACTIVE) sprite+=2;
+                while(pool>=0 && (mctl_mpool[pool].b13&1)) --pool;
+                if(sprite<0x40 && pool>=0) {
+                    const unsigned lead=mctl_mpool[mpidx].b10;
+                    mctl_mpool[pool]=mctl_mpool[mpidx];
+                    mctl_mpool[pool].p08.word=flv_0B46_set_ptr(pHLdata);
+                    mctl_mpool[pool].b0A=1;
+                    mctl_mpool[pool].b0B=2;
+                    mctl_mpool[pool].b0D=1;
+                    mctl_mpool[pool].b10=(uint8)sprite;
+                    mrw_sprite.cclr[sprite]=mrw_sprite.cclr[lead];
+                    mrw_sprite.posn[sprite]=mrw_sprite.posn[lead];
+                    mrw_sprite.ctrl[sprite]=mrw_sprite.ctrl[lead];
+                    sprt_hit_notif[sprite]=0;
+                    sprt_mctl_objs[sprite]=(sprt_mctl_obj_t){HOMING,(uint8)pool};
+                }
+                pHLdata+=3;
+                break;
             }
 
             // boss fly through bottom of screen to top
@@ -1762,7 +1823,6 @@ static void mctl_fltpn_dspchr(uint8 mpidx)
                 {
                     // case_0955 (0F): attack wave:
                     A = ds_new_stage_parms[0x08]; // jumps the pointer on/after stage 8
-                    A = 0; // this can be 0 for now
                 }
 
                 // l_0959:
@@ -1872,8 +1932,9 @@ static void mctl_hpos_ck(uint8 mpidx)
 
                 A = (mrw_sprite.cclr[L].b1 + 1) & 0x07; // inc  a ... sprite color code
 
-                if (A >= 5) // ... remaining bonus-bee returns to collective
-                {
+                if(A>=5 && plyr_actv.squad_lead==L && mrw_sprite.cclr[L].b1==plyr_actv.squad_color) {
+                    mrw_sprite.cclr[L].b0=plyr_actv.squad_saved_code|(mrw_sprite.cclr[L].b0&7);
+                    mrw_sprite.cclr[L].b1=plyr_actv.squad_saved_color;
                 }
 
                 // l_0E3A
@@ -2567,6 +2628,14 @@ FLV_MCPY( flv_d_0333      , 0x0333)
 //  FLV_MCPY(_flv_i_040c      , 0x040C)
   FLV_MCPY( flv_d_0411      , 0x0411)
   FLV_MCPY( flv_d_0454      , 0x0454)
+  FLV_MCPY( flv_b_d0473,0x0473)
+  FLV_MCPY( flv_b_d0499,0x0499)
+  FLV_MCPY( flv_b_d04ab,0x04ab)
+  FLV_MCPY( flv_b_d04c6,0x04c6)
+  FLV_MCPY( flv_b_d04cf,0x04cf)
+  FLV_MCPY( flv_b_d04d8,0x04d8)
+  FLV_MCPY( flv_b_d04ea,0x04ea)
+  FLV_MCPY( flv_b_d0502,0x0502)
 //  FLV_MCPY(_flv_i_0414      , 0x0414)
 //  FLV_MCPY(_flv_i_0420      , 0x0420)
 //  FLV_MCPY(_flv_i_0425      , 0x0425)

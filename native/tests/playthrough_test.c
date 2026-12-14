@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 static unsigned reached, active, bonus_mask, score_base[2], hit_count[2], score_armed, violations;
-static int old_x[64], last_sign, flight_style;
+static int old_x[64], last_sign, flight_style, bonus_probe;
+static unsigned saw_trio,peak_clones;
 static int slot_x(const GalagaFrame *f,unsigned i) { return (int)f->positions[i]-8; }
 static int slot_y(const GalagaFrame *f,unsigned i) { return (int)f->positions[i+1]-32+256*(f->attributes[i+1]&1); }
 static int clip(int n,int a,int b) {return n<a?a:n>b?b:n;}
@@ -43,9 +44,21 @@ static int tick(const GalagaFrame *f,void *unused) {
     unsigned keys=f->number==(unsigned)(180+flight_style*3)?GALAGA_START:0;
     if(f->game_state==GALAGA_PLAYING) {
         if(f->stage>reached) { reached=f->stage; printf("stage=%u frame=%llu hits=%u shots=%u lives=%u\n",reached,(unsigned long long)f->number,f->hits,f->shots,f->reserves);fflush(stdout); }
-        challenge_result(f);
+        if(!bonus_probe) challenge_result(f);
         if(reached>=8) return 0;
-        if(f->number>300) keys|=GALAGA_AUTO_FIRE;
+        if(bonus_probe && f->stage==4) {
+            unsigned moving=0,clones=0;
+            for(unsigned i=0;i<0x60;i+=2) {
+                if(!(f->ship_mask&(UINT64_C(1)<<(i/2)))) continue;
+                const unsigned palette=f->sprites[i+1]&63;
+                if(palette<4||palette>6) continue;
+                ++moving;
+                if(i>=0x38&&i<0x40) ++clones;
+            }
+            if(clones>peak_clones) peak_clones=clones;
+            if(moving>=3 && clones>=2) { saw_trio=1;return 0; }
+        }
+        if(f->number>300 && (!bonus_probe || f->stage!=4 || f->enemies>10)) keys|=GALAGA_AUTO_FIRE;
         const int ship=slot_x(f,0x62);
         const int ship_y=slot_y(f,0x62);
         int direction=0,best=-999999;
@@ -81,6 +94,10 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(dir==0)score+=3;
             if(score>best) {best=score;direction=dir;}
         }
+        if(bonus_probe && f->stage==4 && f->enemies<=10) {
+            const int safe=ship<96?104:151;
+            if(abs(ship-safe)>7 && best> -300) direction=(safe>ship)?1:-1;
+        }
         last_sign=direction;
         if(direction<0)keys|=GALAGA_LEFT;
         else if(direction>0)keys|=GALAGA_RIGHT;
@@ -94,8 +111,13 @@ static int tick(const GalagaFrame *f,void *unused) {
     return f->number<40000;
 }
 int main(int argc,char **argv) {
-    if(argc>1) flight_style=clip(atoi(argv[1]),0,15);
+    if(argc>1) flight_style=clip(atoi(argv[1]),0,23);
+    bonus_probe=argc>2;
     galaga_run(tick,NULL);
+    if(bonus_probe) {
+        printf("Special dive: reached Stage %u, simultaneous actual clones %u, full trio %u\n",reached,peak_clones,saw_trio);
+        return !saw_trio;
+    }
     if(reached<8 || bonus_mask!=3 || violations) {
         fprintf(stderr,"Playthrough failed: stage=%u bonus mask=%u invalid bonus results=%u\n",reached,bonus_mask,violations);
         return violations?2:1;

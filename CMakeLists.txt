@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.4.3 LANGUAGES C)
+project(GalagaNative VERSION 0.4.4 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -44,6 +44,9 @@ if(BUILD_TESTING)
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/capture.cmake")
   set_tests_properties(arcade_capture_and_rescue PROPERTIES TIMEOUT 50)
+  add_executable(galaga_render_budget_tests native/tests/render_budget_test.c)
+  target_include_directories(galaga_render_budget_tests PRIVATE native/host)
+  add_test(NAME adaptive_cockpit_resolution COMMAND galaga_render_budget_tests)
   add_executable(galaga_display_tests native/tests/display_test.c)
   target_include_directories(galaga_display_tests PRIVATE native/include)
   add_test(NAME aspect_and_render_cadence COMMAND galaga_display_tests)
@@ -62,7 +65,11 @@ if(BUILD_TESTING)
     "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>"
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
-  set_tests_properties(original_two_bonus_round_playthrough PROPERTIES TIMEOUT 40)
+  add_test(NAME original_special_dive COMMAND "${CMAKE_COMMAND}"
+    "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>" "-DEXTRA_MODE=SPECIAL"
+    "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
+  set_tests_properties(original_two_bonus_round_playthrough original_special_dive PROPERTIES TIMEOUT 40)
   add_test(NAME original_game_start COMMAND galaga_probe --frames 1800)
   add_test(NAME original_game_session COMMAND galaga_probe --frames 18000)
   set_tests_properties(original_game_start original_game_session PROPERTIES TIMEOUT 40)

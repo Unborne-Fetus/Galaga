@@ -3,8 +3,8 @@
 # or runtime error must fail, even if a subsequent pilot would survive.
 set(survived FALSE)
 set(trace "")
-foreach(style RANGE 0 11)
-  execute_process(COMMAND ${EMULATOR} "${PLAYER}" ${style}
+foreach(style RANGE 0 23)
+  execute_process(COMMAND ${EMULATOR} "${PLAYER}" ${style} ${EXTRA_MODE}
     OUTPUT_VARIABLE game ERROR_VARIABLE error RESULT_VARIABLE rc TIMEOUT 3)
   string(APPEND trace "\nPilot ${style} (result ${rc}):\n${game}${error}")
   if(error MATCHES "runtime error:|Sanitizer" OR NOT "${rc}" MATCHES "^[01]$")
@@ -17,5 +17,5 @@ foreach(style RANGE 0 11)
   endif()
 endforeach()
 if(NOT survived)
-  message(FATAL_ERROR "No pilot reached Stage 8 with both bonus awards. ${trace}")
+  message(FATAL_ERROR "No pilot met the requested live-wave regression. ${trace}")
 endif()

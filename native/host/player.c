@@ -4,6 +4,7 @@
 #include "pause_menu.h"
 #include "galaga_updates.h"
 #include "profile.h"
+#include "render_budget.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -22,6 +23,7 @@ static SDL_AudioDeviceID audio;
 static GalagaVoxel *voxel;
 static int tex_width,tex_height,cockpit,arcade_pixels,classic_audio,render_error;
 static unsigned rendered_frames;
+static GalagaRenderBudget voxel_budget;
 enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, SOUND_KEY=16384, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY|SOUND_KEY };
 #ifndef __EMSCRIPTEN__
 static int pause_selection, pause_smoke_seen;
@@ -203,6 +205,8 @@ static void present(const GalagaFrame *f) {
     if(SDL_GetRendererOutputSize(renderer,&width,&height)<0) return;
     if(width<1 || height<1) return;
     const int original=!cockpit && arcade_pixels;
+    const int adaptive=cockpit && !paused && !smoke && f->game_state==GALAGA_PLAYING;
+    const uint64_t started=adaptive?SDL_GetPerformanceCounter():0;
     SDL_Rect destination, *target=NULL;
     int w,h;
     if(original) {
@@ -218,7 +222,8 @@ static void present(const GalagaFrame *f) {
     } else {
         // One aspect-correct scene, with a bounded software backbuffer on large displays.
         double scale=1.0;
-        if(height>576) scale=576.0/height;
+        const int budget=cockpit && !smoke?galaga_render_height(&voxel_budget):576;
+        if(height>budget) scale=(double)budget/height;
         if(width*scale>2048) scale=2048.0/width;
         w=(int)(width*scale+.5);h=(int)(height*scale+.5);
         if(w<1 || h<1) return;
@@ -237,6 +242,11 @@ static void present(const GalagaFrame *f) {
     if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,classic_audio,galaga_update_status());
 #endif
     SDL_RenderPresent(renderer);
+    if(adaptive) {
+        const uint64_t now=SDL_GetPerformanceCounter(),hz=SDL_GetPerformanceFrequency();
+        if(hz) galaga_render_work(&voxel_budget,(unsigned)((now-started)*1000000u/hz),
+                                  height>h && w<2048);
+    }
     if(!paused) ++rendered_frames;
 }
 static void wait_frame(void) {

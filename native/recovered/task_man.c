@@ -307,6 +307,7 @@ void stg_init_env(void)
 
     plyr_actv.bmbr_boss_escort = 0; // disable demo boss capture overide
     plyr_actv.squad_launch_tmr = 0;
+    plyr_actv.squad_remaining = 0;
     plyr_actv.atkwv_enbl = 0;
     plyr_actv.attkwv_ct = 0;
 
