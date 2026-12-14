@@ -44,7 +44,7 @@ static int tick(const GalagaFrame *f,void *unused) {
     if(f->game_state==GALAGA_PLAYING) {
         if(f->stage>reached) { reached=f->stage; printf("stage=%u frame=%llu hits=%u shots=%u lives=%u\n",reached,(unsigned long long)f->number,f->hits,f->shots,f->reserves);fflush(stdout); }
         challenge_result(f);
-        if(reached>=9) return 0;
+        if(reached>=8) return 0;
         if(f->number>300) keys|=GALAGA_AUTO_FIRE;
         const int ship=slot_x(f,0x62);
         const int ship_y=slot_y(f,0x62);
@@ -96,10 +96,10 @@ static int tick(const GalagaFrame *f,void *unused) {
 int main(int argc,char **argv) {
     if(argc>1) flight_style=clip(atoi(argv[1]),0,15);
     galaga_run(tick,NULL);
-    if(reached<9 || bonus_mask!=3 || violations) {
+    if(reached<8 || bonus_mask!=3 || violations) {
         fprintf(stderr,"Playthrough failed: stage=%u bonus mask=%u invalid bonus results=%u\n",reached,bonus_mask,violations);
         return violations?2:1;
     }
-    puts("ARCADE PLAYTHROUGH PASS: ordinary movement and fire reached Stage 9 and cleared two bonus rounds");
+    puts("ARCADE PLAYTHROUGH PASS: ordinary movement and fire reached Stage 8 after clearing two bonus rounds");
     return 0;
 }

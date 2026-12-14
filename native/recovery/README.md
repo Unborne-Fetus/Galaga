@@ -89,7 +89,7 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   scripted movement and firing. The software renderer produces the original
   224 × 288 screen and the mixer produces nonzero signed PCM samples.
 - Sanitized and optimized scripted sessions exercise gameplay, rendered pixels,
-  and PCM. A second run plays from the title to Stage 9 using only legal inputs
+  and PCM. A second run plays from the title to Stage 8 using only legal inputs
   and verifies the displayed and awarded bonuses on Stages 3 and 7.
 - An SDL smoke test runs the real native frontend with dummy video/audio
   devices. This checks loading and the frontend path, not audible quality.

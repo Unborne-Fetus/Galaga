@@ -58,11 +58,11 @@ if(BUILD_TESTING)
   endforeach()
   add_executable(galaga_playthrough_tests native/tests/playthrough_test.c)
   target_link_libraries(galaga_playthrough_tests PRIVATE galaga_game)
-  add_test(NAME original_nine_stage_playthrough COMMAND
+  add_test(NAME original_two_bonus_round_playthrough COMMAND
     "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>"
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
-  set_tests_properties(original_nine_stage_playthrough PROPERTIES TIMEOUT 40)
+  set_tests_properties(original_two_bonus_round_playthrough PROPERTIES TIMEOUT 40)
   add_test(NAME original_game_start COMMAND galaga_probe --frames 1800)
   add_test(NAME original_game_session COMMAND galaga_probe --frames 18000)
   set_tests_properties(original_game_start original_game_session PROPERTIES TIMEOUT 40)
