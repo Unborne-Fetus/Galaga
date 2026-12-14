@@ -393,24 +393,58 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     }
 }
 typedef struct { GalagaVoxel *view; int wings; float extent; } Galaxy;
+typedef struct { GalagaVoxel *view; uint64_t frame; } Tunnel;
+static void tunnel_star(int i,int phase,uint32_t color,void *user) {
+    const Tunnel *g=user;
+    GalagaVoxel *v=g->view;
+    const uint32_t seed=hash32((uint32_t)phase^((uint32_t)i*431u));
+    const unsigned cycle=295u+seed%223u;
+    const unsigned tick=(unsigned)((g->frame+(seed>>12))%cycle);
+    const float progress=(float)tick/(float)cycle;
+    const float distance=850.f-802.f*progress;
+    const float x=11.f+unit(seed^0x5b167d3bu)*280.f;
+    const float z=(unit(seed^0x1a1f96abu)-.5f)*292.f;
+    const float px=fabsf(v->focal*x/distance),py=v->focal*z/distance;
+    if(px>v->w*.5f+8.f || v->cy-py< -8.f || v->cy-py>v->h+8.f) return;
+    // The coordinates perpendicular to the flight axis are fixed. Approaching
+    // along depth makes the projection fan out from the vanishing point.
+    // Only the near particles develop short, radial streaks.
+    const float trailing=distance<186.f?2.f+(186.f-distance)*.058f:1.0f;
+    const float width=.6f+unit(seed^0x81af22fdu)*.66f;
+    const unsigned shade=(unsigned)(103.f+141.f*progress);
+    const int ending=tick>=cycle-14u;
+    const uint32_t ink=tint(color,ending?shade*(cycle-tick)/14u:shade);
+    for(int side=-1;side<=1;side+=2) {
+        const float xx=v->pilot+side*x-width*.5f;
+        box(v,xx,COCKPIT_EYE_Y-distance-trailing,COCKPIT_EYE_Z+z,
+            width,trailing,width,ink,ALL);
+        ++v->stats.cockpit_stars;
+        if(tick+1u<cycle) {
+            const float next=distance-802.f/(float)cycle;
+            if(v->focal*x/next>px) ++v->stats.cockpit_outward_stars;
+        }
+    }
+}
 static void galaxy_star(int x,int y,uint32_t color,void *user) {
-    Galaxy *g=user;GalagaVoxel *v=g->view;
-    float z=v->view==COCKPIT?lane_height((float)y):-.6f;
-    float yy=v->view==COCKPIT?(float)y-32.f:(float)y;
+    const Galaxy *g=user;GalagaVoxel *v=g->view;
     if(!g->wings) {
-        box(v,(float)x,yy,z,1.f,1.f,1.f,color,ALL);
+        box(v,(float)x,(float)y,-.6f,1.f,1.f,1.f,color,ALL);
         return;
     }
-    // Tile the original star lattice, selected by the same arcade registers
-    // and phase, out past the playfield edge. The wings use exactly this
-    // palette and speed, not a separately colored decorative particle field.
+    // Tile the original star lattice and palette past the playfield edge.
     for(int i=x-GALAGA_WIDTH;i>=-g->extent;i-=GALAGA_WIDTH)
-        box(v,(float)i,yy,z,1.f,1.f,1.f,color,ALL);
+        box(v,(float)i,(float)y,-.6f,1.f,1.f,1.f,color,ALL);
 }
 static void starfield(GalagaVoxel *v,const GalagaFrame *f) {
-    float extent=v->view==COCKPIT?
-        (v->w*.5f/fmaxf(1.f,v->focal))*535.f+GALAGA_WIDTH:
-        fmaxf(0.f,v->w/(2.f*v->scale)-112.f)+2.f;
+    if(v->view==COCKPIT) {
+        Tunnel g={v,f->number};
+        galaga_star_seeds(f,tunnel_star,&g);
+        // Near stars are part of the distant backdrop, not interceptors or
+        // occluders for nearby ship and missile geometry.
+        memset(v->depth,0,(size_t)v->w*v->h*sizeof(*v->depth));
+        return;
+    }
+    const float extent=fmaxf(0.f,v->w/(2.f*v->scale)-112.f)+2.f;
     Galaxy g={v,1,extent};
     galaga_star_pixels(f,galaxy_star,&g);
     // Mirror only the backdrop before drawing the original center and actors.

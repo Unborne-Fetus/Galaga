@@ -7,7 +7,7 @@ enum GalagaView { GALAGA_VIEW_VOXEL, GALAGA_VIEW_COCKPIT, GALAGA_VIEW_ORIGINAL }
 typedef struct GalagaVoxelStats {
     unsigned actors, player_shot_pixels, enemy_shot_pixels, hud_pixels, particles, banked_player, banked_enemies, front_hulls, lingering_particles, enemy_profiles;
     unsigned radar_contacts, beam_pixels, trail_segments, special_hulls;
-    unsigned cockpit_enemy_bolts,cockpit_player_bolts;
+    unsigned cockpit_enemy_bolts,cockpit_player_bolts,cockpit_stars,cockpit_outward_stars;
     float particle_min_z, particle_max_z;
 } GalagaVoxelStats;
 
@@ -18,6 +18,8 @@ int galaga_sprite_pixels(const GalagaFrame *f, unsigned slot, uint32_t out[1024]
                          int *x, int *y, int *width, int *height);
 typedef void (*GalagaStarPixel)(int x, int y, uint32_t color, void *user);
 void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user);
+/* Stable cabinet star identities and palette for the separate cockpit projection. */
+void galaga_star_seeds(const GalagaFrame *f, GalagaStarPixel draw, void *user);
 void galaga_beam_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user);
 void galaga_tile_pixels(const GalagaFrame *f, uint32_t out[GALAGA_WIDTH*GALAGA_HEIGHT]);
 /* Keep effects ticks separate from display frames so the arcade clock is unchanged. */

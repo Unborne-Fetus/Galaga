@@ -62,6 +62,17 @@ def main():
         assert page.evaluate("document.activeElement.id")=='pause-view'
         page.keyboard.press('ArrowUp')
         assert page.evaluate("document.activeElement.id")=='resume'
+        page.wait_for_function("""() => {
+            const mesh=document.querySelector('#pause-mesh');
+            return mesh && !mesh.hidden && +mesh.dataset.facets>80 && +mesh.dataset.glyphFaces>400;
+        }""")
+        assert page.locator('#pause-mesh').evaluate("""mesh => {
+            const card=document.querySelector('.pause-card').getBoundingClientRect();
+            const ratio=mesh.width/mesh.getBoundingClientRect().width;
+            const color=mesh.getContext('2d').getImageData(
+                Math.floor((card.width+3)*ratio), Math.floor((card.height/2)*ratio), 1, 1).data;
+            return color[3]>=240 && color[2]>color[0];
+        }"""), 'Pause menu slab has no visible right-hand face'
         page.screenshot(path=str(args.output/'pause-desktop.png'))
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
@@ -125,6 +136,8 @@ def main():
             '(card)=>card.scrollWidth<=card.clientWidth'), 'Phone pause menu overflows horizontally'
         assert page.locator('#resume').evaluate(
             '(button)=>button.getBoundingClientRect().height>=44'), 'Pause row has a small touch target'
+        assert page.locator('#pause-mesh').evaluate(
+            '(mesh)=>!mesh.hidden && +mesh.dataset.facets>80'), 'Phone did not render the 3D pause'
         page.screenshot(path=str(args.output/'pause-mobile.png'))
         page.locator('#resume').click()
         page.get_by_role('dialog',name='Paused').wait_for(state='hidden')

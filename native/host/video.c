@@ -79,6 +79,15 @@ void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user) 
         draw(223-(int)(sample>>8),(int)(sample&255)+16,star_palette[s.color],user);
     }
 }
+void galaga_star_seeds(const GalagaFrame *f, GalagaStarPixel draw, void *user) {
+    if(!initialized) initialize();
+    if(!(f->stars[5]&1)) return;
+    for(unsigned i=0;i<star_count;++i) {
+        const Star s=stars[i];
+        if(s.set==(f->stars[3]&1) || s.set==2+(f->stars[4]&1))
+            draw((int)i,(int)s.phase,star_palette[s.color],user);
+    }
+}
 /* The arcade beam is ten rows of six character tiles (ROM d_23A1). */
 void galaga_beam_pixels(const GalagaFrame *f,GalagaStarPixel draw,void *user) {
     static const uint8_t glyph[10][6]={

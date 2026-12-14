@@ -23,10 +23,18 @@
 @media(max-width:425px){.pause-card{--cabinet-font:14px;padding-inline:9px}.pause-card button,.pause-card a{min-height:44px;padding-left:19px}}
 @media(max-width:350px){.pause-card{--cabinet-font:12px}}
 @media(max-height:530px) and (orientation:landscape){.pause-card{padding-block:8px}.pause-card button,.pause-card a{min-height:30px;padding-block:4px}}
+#pause-mesh{position:absolute;display:block;pointer-events:none;z-index:0}
+#pause-mesh[hidden]{display:none}
+.pause-card{position:relative;z-index:1}
+.pause-card.mesh-ready{background:transparent;-webkit-text-fill-color:transparent}
+.pause-card.mesh-ready h2{border-bottom-color:transparent}
+.pause-card.mesh-ready :is(button,a):focus-visible{outline:none}
+.pause-card.mesh-ready :is(button,a):hover:not(:focus){background:transparent}
+.pause-card.mesh-ready :is(button,a):focus::before{display:none}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
@@ -85,6 +93,124 @@ checkUpdate.addEventListener('click',async()=>{
   } finally {checkUpdate.disabled=false;}
 });
 const pauseMute=document.querySelector('#pause-mute'),controls=document.querySelector('nav');
+// The pause display is a projected cube mesh. The original DOM rows remain
+// as the actual, accessible controls; the canvas has no interactive targets.
+const pauseCard=pauseMenu.querySelector('.pause-card'),pauseMesh=document.querySelector('#pause-mesh');
+const cabinetGlyphs={"0":[28,38,99,99,99,50,28,0],"1":[12,28,12,12,12,12,63,0],"2":[62,99,7,30,60,112,127,0],"3":[63,6,12,30,3,99,62,0],"4":[14,30,54,102,127,6,6,0],"5":[126,96,126,3,3,99,62,0],"6":[30,48,96,126,99,99,62,0],"7":[127,99,6,12,24,24,24,0],"8":[60,98,114,60,79,67,62,0],"9":[62,99,99,63,3,6,60,0],"A":[28,54,99,99,127,99,99,0],"B":[126,99,99,126,99,99,126,0],"C":[30,51,96,96,96,51,30,0],"D":[124,102,99,99,99,102,124,0],"E":[63,48,48,62,48,48,63,0],"F":[127,96,96,126,96,96,96,0],"G":[31,48,96,103,99,51,31,0],"H":[99,99,99,127,99,99,99,0],"I":[63,12,12,12,12,12,63,0],"J":[3,3,3,3,3,99,62,0],"K":[99,102,108,120,124,110,103,0],"L":[48,48,48,48,48,48,63,0],"M":[99,119,127,127,107,99,99,0],"N":[99,115,123,127,111,103,99,0],"O":[62,99,99,99,99,99,62,0],"P":[126,99,99,99,126,96,96,0],"Q":[62,99,99,99,111,102,61,0],"R":[126,99,99,103,124,110,103,0],"S":[60,102,96,62,3,99,62,0],"T":[63,12,12,12,12,12,12,0],"U":[99,99,99,99,99,99,62,0],"V":[99,99,99,119,62,28,8,0],"W":[99,99,107,127,127,119,99,0],"X":[99,119,62,28,62,119,99,0],"Y":[51,51,51,30,12,12,12,0],"Z":[127,7,14,28,56,112,127,0]," ":[0,0,0,0,0,0,0,0],".":[0,0,0,0,0,48,48,0],"!":[28,28,56,48,32,0,32,32],"%":[33,82,36,8,18,37,66,0],"-":[0,0,0,60,0,0,0,0],":":[0,24,24,0,0,24,24,0],"\u2019":[0,24,24,8,16,0,0,0],"\u2026":[0,0,0,0,0,84,84,0],"'":[0,24,24,8,16,0,0,0],"?":[60,102,6,12,24,24,0,24]};
+const depthInk=(ink,f)=>ink.replace(/\d+/g,n=>Math.round(Number(n)*f));
+let pausedPaint=0;
+function paintPause3D(){
+  if(pausedPaint || pauseMenu.hidden)return;
+  pausedPaint=requestAnimationFrame(()=>{
+    pausedPaint=0;
+    if(pauseMenu.hidden)return;
+    const ctx=pauseMesh.getContext('2d');
+    if(!ctx)return; // Keep the regular DOM styling if 2D canvas is unavailable.
+    const card=pauseCard.getBoundingClientRect(),host=pauseMenu.getBoundingClientRect();
+    if(card.width<32||card.height<32)return;
+    const ratio=Math.min(2,window.devicePixelRatio||1),extra=17;
+    const cw=Math.ceil((card.width+extra)*ratio),ch=Math.ceil((card.height+extra)*ratio);
+    if(pauseMesh.width!==cw)pauseMesh.width=cw;
+    if(pauseMesh.height!==ch)pauseMesh.height=ch;
+    Object.assign(pauseMesh.style,{left:`${card.left-host.left}px`,top:`${card.top-host.top}px`,
+      width:`${card.width+extra}px`,height:`${card.height+extra}px`});
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,card.width+extra,card.height+extra);
+    let facets=0,voxelFaces=0;
+    const poly=(points,ink)=>{
+      ctx.fillStyle=ink;ctx.beginPath();
+      points.forEach(([x,y,z=0],i)=>{
+        const v=x+z*.72,w=y+z*.63;
+        if(i)ctx.lineTo(v,w);else ctx.moveTo(v,w);
+      });
+      ctx.closePath();ctx.fill();++facets;
+    };
+    const bevel=(x,y,w,h,n)=>[[x+n,y],[x+w-n,y],[x+w,y+n],[x+w,y+h-n],
+      [x+w-n,y+h],[x+n,y+h],[x,y+h-n],[x,y+n]];
+    const slab=(shape,depth,face,side)=>{
+      const back=shape.map(([x,y])=>[x,y,depth]);
+      poly(back,'#040710');
+      for(let i=0;i<shape.length;i++){
+        const j=(i+1)%shape.length;
+        poly([shape[i],shape[j],back[j],back[i]],side[i%side.length]);
+      }
+      poly(shape,face);
+    };
+    const shell=bevel(0,0,card.width,card.height,8);
+    slab(shell,15,'#101925',['#182536','#293a4d','#192638','#101925']);
+    const inner=bevel(2,2,card.width-4,card.height-4,7);
+    poly(inner,'#060b12');
+    const topEdge=[[8,2],[card.width-8,2],[card.width-10,4],[10,4]];
+    poly(topEdge,'#293a4d');
+    const lit='#212f47';
+    poly([[2,card.height-10],[4,card.height-12],[4,9],[2,9]],lit);
+
+    function glyph(ch,x,y,p,ink){
+      const rows=cabinetGlyphs[ch]||cabinetGlyphs['?'];
+      const z=Math.max(1.25,p*.9);
+      const on=(i,j)=>i>=0&&i<8&&j>=0&&j<8&&(rows[j]&(128>>i));
+      for(let j=7;j>=0;--j)for(let i=7;i>=0;--i)if(on(i,j)){
+        const l=x+i*p,t=y+j*p,r=l+p,b=t+p;
+        if(!on(i+1,j)) {poly([[r,t],[r,b],[r,b,z],[r,t,z]],depthInk(ink,.42));++voxelFaces;}
+        if(!on(i,j+1)) {poly([[l,b],[r,b],[r,b,z],[l,b,z]],depthInk(ink,.30));++voxelFaces;}
+      }
+      ctx.fillStyle=ink;
+      for(let j=0;j<8;++j)for(let i=0;i<8;++i)if(on(i,j)) {
+        ctx.fillRect(x+i*p,y+j*p,p+.06,p+.06);++voxelFaces;
+      }
+    }
+    function words(text,width,advance){
+      const n=Math.max(1,Math.floor(width/advance)),lines=[];
+      for(let word of text.split(/\s+/)){
+        if(!word)continue;
+        const p=lines.length-1;
+        if(p>=0&&lines[p].length+1+word.length<=n){lines[p]+=' '+word;continue;}
+        while(word.length>n){lines.push(word.slice(0,n));word=word.slice(n);}
+        if(word)lines.push(word);
+      }
+      return lines;
+    }
+    ctx.save();ctx.beginPath();ctx.rect(3,3,card.width-6,card.height-6);ctx.clip();
+    for(const el of pauseCard.children){
+      if(el.hidden || !el.textContent.trim())continue;
+      const css=getComputedStyle(el),r=el.getBoundingClientRect();
+      if(!r.height || r.bottom<card.top || r.top>card.bottom)continue;
+      const x=r.left-card.left,y=r.top-card.top;
+      const title=el.tagName==='H2',isStatus=el===updateStatus;
+      const advance=parseFloat(css.fontSize),pixel=advance/8,ink=css.color;
+      const lineHeight=parseFloat(css.lineHeight)||advance*1.45;
+      const padL=parseFloat(css.paddingLeft)||0,padR=parseFloat(css.paddingRight)||0;
+      const lines=words(el.textContent.toUpperCase(),r.width-padL-padR,advance);
+      if(title){
+        slab(bevel(x+3,y+r.height-5,r.width-6,2,1),2,'#f93042',['#641529','#7d1925']);
+      } else if(el===document.activeElement && !isStatus){
+        const block=bevel(x+1,y+2,r.width-3,r.height-5,4);
+        slab(block,3,'#121f31',['#22334a','#2c3f57','#192638']);
+        const k=title?0:Math.min(padL-5,13),t=y+r.height/2-5;
+        slab([[x+7,t],[x+7+k*.72,t+5],[x+7,t+10]],2,'#ffff00',['#a58c11','#6e5720']);
+      }
+      const available=title?r.height-10:r.height;
+      const offset=(available-lines.length*lineHeight)/2+(lineHeight-advance)/2;
+      lines.forEach((line,index)=>{
+        const left=title||isStatus?x+(r.width-line.length*advance)/2:x+padL;
+        const yy=Math.round((y+offset+lineHeight*index)*ratio)/ratio;
+        [...line].forEach((ch,i)=>glyph(ch,Math.round((left+i*advance)*ratio)/ratio,yy,pixel,ink));
+      });
+    }
+    ctx.restore();
+    pauseMesh.dataset.facets=String(facets);
+    pauseMesh.dataset.glyphFaces=String(voxelFaces);
+    pauseMesh.hidden=false;
+    pauseCard.classList.add('mesh-ready');
+  });
+}
+new ResizeObserver(paintPause3D).observe(pauseCard);
+new MutationObserver(paintPause3D).observe(pauseCard,{subtree:true,childList:true,characterData:true,attributes:true,
+  attributeFilter:['disabled','hidden']});
+pauseCard.addEventListener('focusin',paintPause3D);
+pauseCard.addEventListener('focusout',paintPause3D);
+pauseCard.addEventListener('scroll',paintPause3D);
+window.addEventListener('resize',paintPause3D);
 function buildURL(path,prefix=''){
   const url=new URL(prefix+path,document.baseURI);
   url.searchParams.set('build',buildToken);
@@ -96,7 +222,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     pauseMenu.hidden=!open;
     controls.inert=open;
     keys=gamepadKeys=0;Module._galaga_web_input(0);
-    if(open)resume.focus();else canvas.focus();
+    if(open){resume.focus();paintPause3D();}else{pauseMesh.hidden=true;canvas.focus();}
   },
   galagaShowView(cockpit,original){
     const label=cockpit?'Arcade view':'Cockpit view';

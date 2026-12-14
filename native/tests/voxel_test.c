@@ -80,6 +80,9 @@ static int during_game(const GalagaFrame *f,void *unused) {
             check(s.hud_pixels==galaga_voxel_stats(scene).hud_pixels,"camera preserves HUD");
             check(galaga_get_frame()==game_frame && galaga_get_stage()==stage && galaga_get_shots()==shots,"camera leaves game logic alone");
             check(galaga_voxel_stats(scene).radar_contacts>0 && galaga_voxel_stats(scene).radar_contacts<=40,"radar reports the live formation only");
+            const GalagaVoxelStats tunnel=galaga_voxel_stats(scene);
+            check(tunnel.cockpit_stars>=20 && tunnel.cockpit_outward_stars*10>tunnel.cockpit_stars*9,
+                  "cockpit stars move outward in paired, perspective depth lanes");
             check(galaga_voxel_stats(scene).front_hulls>0,"level cockpit sees three-dimensional forward hulls");
             profiles|=galaga_voxel_stats(scene).enemy_profiles;
             ppm("cockpit",pixels,w,h);
