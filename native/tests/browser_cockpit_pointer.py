@@ -12,6 +12,8 @@ with sync_playwright() as api:
             viewport={"width":390 if touch else 1100, "height":844 if touch else 720},
             has_touch=touch, is_mobile=touch,
         )
+        page.on("pageerror",lambda exc: print("page error:",exc,flush=True))
+        print("touch" if touch else "desktop",flush=True)
         page.goto(base)
         canvas = page.locator("#canvas")
         canvas.wait_for(state="visible")
@@ -41,7 +43,9 @@ with sync_playwright() as api:
             assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
             assert 33 < cross.evaluate("n => parseFloat(n.style.top)") < 35
         page.touchscreen.tap(x, y) if touch else page.mouse.click(x, y)
-        page.wait_for_function("prior => Module._galaga_get_shots() > prior",arg=shot)
+        assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
+        page.screenshot(path=p/("touch-click.png" if touch else "desktop-click.png"))
+        page.wait_for_function("prior => Module._galaga_get_shots() > prior",arg=shot,timeout=10000)
         assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
         page.screenshot(path=p/("touch-aim.png" if touch else "desktop-aim.png"))
         if touch:

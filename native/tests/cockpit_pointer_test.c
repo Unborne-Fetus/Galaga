@@ -18,7 +18,6 @@ static int tick(const GalagaFrame *f,void *user) {
     Replay *r=user;
     galaga_voxel_step(r->v,f);
     galaga_set_input(f->number==180?GALAGA_START:0);
-    galaga_set_pointer_aim(0,0);
     if(f->number==FIRE) {
         const uint32_t *pixels;
         if(!galaga_voxel_render(r->v,f,GALAGA_VIEW_COCKPIT,W,H,&pixels))return 0;
@@ -31,7 +30,7 @@ static int tick(const GalagaFrame *f,void *user) {
         r->roundtrip=galaga_voxel_pointer_field(r->v,u,v,&ax,&ay) &&
                     abs((int)ax-x)<=1 && abs((int)ay-y)<=1 && x>f->positions[0x62]+50;
         if(r->aim && r->roundtrip)galaga_set_pointer_aim(ax,ay);
-        galaga_set_input(GALAGA_FIRE);
+        if(!r->aim)galaga_set_input(GALAGA_FIRE);
     }
     if(f->number>FIRE) {
         for(unsigned i=0x64;i<=0x66;i+=2)if(f->positions[i] &&

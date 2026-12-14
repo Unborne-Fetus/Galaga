@@ -216,7 +216,7 @@ void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys
 static void show_pause(int show) {
     paused=show;
 #ifdef __EMSCRIPTEN__
-    if(show)web_point_pending=0;
+    if(show){web_point_pending=0;galaga_set_pointer_aim(0,0);}
 #endif
     if(show) save_profile();
     if(audio) SDL_ClearQueuedAudio(audio);
@@ -628,10 +628,12 @@ static int tick(const GalagaFrame *f,void *unused) {
     }
 #ifdef __EMSCRIPTEN__
     unsigned target_x=0,target_y=0;
-    if(web_point_pending && playing && f->stage && !paused && !scores_visible && cockpit &&
-       galaga_voxel_pointer_field(voxel,web_point_u,web_point_v,&target_x,&target_y)) keys|=GALAGA_FIRE;
+    if(!playing || !f->stage || paused || scores_visible || !cockpit || !f->positions[0x62])
+        galaga_set_pointer_aim(0,0);
+    else if(web_point_pending &&
+       galaga_voxel_pointer_field(voxel,web_point_u,web_point_v,&target_x,&target_y))
+        galaga_set_pointer_aim(target_x,target_y);
     web_point_pending=0;
-    galaga_set_pointer_aim(target_x,target_y);
 #endif
     galaga_set_input(keys);
     if(f->board_revision!=saved_board_revision &&
