@@ -474,6 +474,16 @@ static void spar(GalagaVoxel *v,float x1,float y1,float x2,float y2,float width,
     panel_quad(v,a,e,f,b,tint(color,195));
     panel_quad(v,d,c,g,h,tint(color,153));
 }
+// Extruded quadrilateral for smooth, low-profile cockpit artwork.
+static void cockpit_plate(GalagaVoxel *v,const Vec top[4],float thickness,uint32_t color) {
+    for(int i=0;i<4;++i) {
+        const int j=(i+1)%4;
+        Vec a=top[i],b=top[j],c=b,d=a;
+        c.z-=thickness;d.z-=thickness;
+        panel_quad(v,a,b,c,d,tint(color,i==3?175:125));
+    }
+    panel_quad(v,top[0],top[1],top[2],top[3],color);
+}
 static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     float old=v->scale, old_w=v->cx, old_y=v->cy;
     v->scale=fminf(v->w/224.f,v->h/288.f);
@@ -505,40 +515,18 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int has_ship=frame->positions[0x62] &&
         !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
     if(has_ship) {
-        // Flat artwork on a single plane: clipped shoulders and a squared
-        // nose, with red painted cheeks. No extrusion, bevels or raised trim.
-        const float z=3.f;
-        const uint32_t armor=0xffe9efff, red=0xffe52840;
-        panel_quad(v,(Vec){101.f,273.f,z},(Vec){95.f,266.f,z},
-                     (Vec){129.f,266.f,z},(Vec){123.f,273.f,z},armor);
-        panel_quad(v,(Vec){95.f,266.f,z},(Vec){95.f,252.f,z},
-                     (Vec){101.5f,247.f,z},(Vec){100.7f,266.f,z},red);
-        panel_quad(v,(Vec){100.7f,266.f,z},(Vec){101.5f,247.f,z},
-                     (Vec){122.5f,247.f,z},(Vec){123.3f,266.f,z},armor);
-        panel_quad(v,(Vec){123.3f,266.f,z},(Vec){122.5f,247.f,z},
-                     (Vec){129.f,252.f,z},(Vec){129.f,266.f,z},red);
-        panel_quad(v,(Vec){106.f,247.f,z},(Vec){106.7f,230.f,z},
-                     (Vec){117.3f,230.f,z},(Vec){118.f,247.f,z},armor);
-        panel_quad(v,(Vec){104.f,230.f,z},(Vec){104.35f,226.f,z},
-                     (Vec){119.65f,226.f,z},(Vec){120.f,230.f,z},armor);
-        panel_quad(v,(Vec){104.35f,226.f,z},(Vec){104.96f,219.f,z},
-                     (Vec){107.3f,219.f,z},(Vec){107.3f,226.f,z},armor);
-        panel_quad(v,(Vec){116.7f,226.f,z},(Vec){116.7f,219.f,z},
-                     (Vec){119.04f,219.f,z},(Vec){119.65f,226.f,z},armor);
-        // Three painted marks echo the reference without adding relief.
-        for(int i=0;i<7;++i) {
-            static const float marks[]={107.3f,108.6f,109.6f,111.5f,112.5f,114.4f,115.4f,116.7f};
-            panel_quad(v,(Vec){marks[i],226.f,z},(Vec){marks[i],219.f,z},
-                         (Vec){marks[i+1],219.f,z},(Vec){marks[i+1],226.f,z},
-                         i%2==1 ? 0xff818ca7 : armor);
-        }
-        panel_quad(v,(Vec){104.96f,219.f,z},(Vec){105.4f,214.f,z},
-                     (Vec){118.6f,214.f,z},(Vec){119.04f,219.f,z},armor);
-        panel_quad(v,(Vec){105.4f,214.f,z},(Vec){106.9f,211.f,z},
-                     (Vec){117.1f,211.f,z},(Vec){118.6f,214.f,z},red);
+        const float z=4.8f;
+        // Match the sketch: one narrow white stem and a red, slightly
+        // asymmetric cap. Keep both surfaces smooth, without raised trim.
+        const Vec stem[4]={{108.4f,273.f,z},{108.4f,223.18f,z},
+                           {115.6f,222.32f,z},{115.6f,273.f,z}};
+        const Vec tip[4]={{101.6f,224.f,z},{101.9f,211.5f,z},
+                          {122.3f,211.5f,z},{120.8f,221.7f,z}};
+        cockpit_plate(v,stem,3.3f,0xffe9efff);
+        cockpit_plate(v,tip,3.3f,0xffed2542);
         if(frame->number<v->flash) {
-            panel_quad(v,(Vec){109.f,210.5f,z},(Vec){110.6f,206.f,z},
-                         (Vec){113.4f,206.f,z},(Vec){115.f,210.5f,z},0xffffefbf);
+            panel_quad(v,(Vec){110.f,210.9f,z},(Vec){111.f,207.1f,z},
+                         (Vec){113.f,207.1f,z},(Vec){114.f,210.9f,z},0xffffefbf);
         }
         ++v->stats.cockpit_mounts;
     }
