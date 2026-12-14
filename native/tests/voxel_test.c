@@ -84,6 +84,15 @@ static int during_game(const GalagaFrame *f,void *unused) {
             profiles|=galaga_voxel_stats(scene).enemy_profiles;
             ppm("cockpit",pixels,w,h);
             check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),"Tab restores identical arcade scene at same frame");
+            uint8_t tiles[1024];
+            memcpy(tiles,f->tiles,sizeof tiles);
+            tiles[0x3f9]=(uint8_t)((tiles[0x3f9]+1)%10);
+            GalagaFrame changed=*f;
+            changed.tiles=tiles;
+            check(galaga_voxel_render(scene,&changed,0,w,h,&pixels) && before!=frame_hash(pixels,w*h),
+                  "live HUD updates even when the viewport stays the same");
+            check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),
+                  "cached HUD restores the previous score pixel for pixel");
             static uint32_t cabinet[GALAGA_WIDTH*GALAGA_HEIGHT];
             galaga_draw(f,cabinet);
             check(galaga_voxel_render(scene,f,GALAGA_VIEW_ORIGINAL,GALAGA_WIDTH,GALAGA_HEIGHT,&pixels) &&

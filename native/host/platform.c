@@ -52,15 +52,17 @@ static void update_input(void) {
     unsigned pressed=input_keys&~previous_keys;
     if((pressed&GALAGA_COIN) && io_input[0]<99) ++io_input[0];
     const int needed=(pressed&GALAGA_START_P2)?2:(pressed&GALAGA_START)?1:0;
-    if(pending_start && glbls9200.game_state==READY_TO_PLAY_MODE && io_input[0]>=pending_start) {
+    if(needed && !pending_start &&
+       (glbls9200.game_state==ATTRACT_MODE || glbls9200.game_state==READY_TO_PLAY_MODE)) {
+        if(io_input[0]<needed) io_input[0]=(uint8_t)needed;
+        pending_start=needed;
+    }
+    // Credit insertion and start can arrive during the same input tick.
+    // Let the board register the coin before asking it to deduct the cost.
+    if(pending_start && glbls9200.game_state==READY_TO_PLAY_MODE &&
+       io_input[0]>=pending_start && gctl_coin_count_ready()) {
         io_input[0]-=(uint8_t)pending_start;
         pending_start=0;
-    } else if(needed && !pending_start) {
-        if(glbls9200.game_state==READY_TO_PLAY_MODE && io_input[0]>=needed) io_input[0]-=(uint8_t)needed;
-        else if(glbls9200.game_state==ATTRACT_MODE || glbls9200.game_state==READY_TO_PLAY_MODE) {
-            if(io_input[0]<needed) io_input[0]=(uint8_t)needed;
-            pending_start=needed;
-        }
     }
     io_input[1]=255;
     if(input_keys&GALAGA_LEFT) io_input[1]&=(uint8_t)~8;

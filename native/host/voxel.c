@@ -9,6 +9,7 @@ typedef struct { float x,y,d; } Point;
 typedef struct { Vec origin,velocity; uint64_t born; uint32_t color; } Particle;
 enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58, SHOT_SLOTS=10, TAIL_POINTS=10 };
 typedef struct { float x,y; } StreakPoint;
+typedef struct { uint32_t offset,color; } HudPixel;
 typedef struct { StreakPoint points[TAIL_POINTS]; unsigned used; int wide; } Streak;
 enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR, ARCADE_ACTOR, COCKPIT_HULL };
 static const float COCKPIT_EYE_Y=430.f, COCKPIT_EYE_Z=70.f;
@@ -29,11 +30,18 @@ struct GalagaVoxel {
     int started;
     Particle debris[PARTICLES];
     uint32_t overlay[GALAGA_WIDTH*GALAGA_HEIGHT];
+    uint32_t *hud_surface;
+    size_t hud_capacity;
+    HudPixel *hud_pixels;
+    size_t hud_used,hud_sparse_capacity;
+    int hud_w,hud_h;
+    unsigned hud_visual_pixels;
+    uint8_t hud_tiles[1024],hud_colors[1024];
     GalagaVoxelStats stats;
 };
 GalagaVoxel *galaga_voxel_create(void) { return calloc(1,sizeof(GalagaVoxel)); }
 void galaga_voxel_destroy(GalagaVoxel *v) {
-    if(v) { free(v->rgb); free(v->depth); free(v); }
+    if(v) { free(v->rgb); free(v->depth); free(v->hud_surface); free(v->hud_pixels); free(v); }
 }
 GalagaVoxelStats galaga_voxel_stats(const GalagaVoxel *v) { return v->stats; }
 static uint32_t hash32(uint32_t x) {
@@ -81,10 +89,18 @@ static float edge(Point a,Point b,float x,float y) { return (b.x-a.x)*(y-a.y)-(b
 static void tri(GalagaVoxel *v,Point a,Point b,Point c,uint32_t color) {
     float area=edge(a,b,c.x,c.y);
     if(area<=.00001f || a.d<=0 || b.d<=0 || c.d<=0) return;
-    int x0=(int)fmaxf(0.f,ceilf(fminf(a.x,fminf(b.x,c.x))-.5f));
-    int x1=(int)fminf(v->w-1,floorf(fmaxf(a.x,fmaxf(b.x,c.x))-.5f));
-    int y0=(int)fmaxf(0.f,ceilf(fminf(a.y,fminf(b.y,c.y))-.5f));
-    int y1=(int)fminf(v->h-1,floorf(fmaxf(a.y,fmaxf(b.y,c.y))-.5f));
+    // Projection produces finite coordinates. Reject offscreen/empty
+    // subpixel faces before dividing or shading.
+    const float ax=a.x<b.x?a.x:b.x, ay=a.y<b.y?a.y:b.y;
+    const float bx=a.x>b.x?a.x:b.x, by=a.y>b.y?a.y:b.y;
+    const float left=(ax<c.x?ax:c.x)-.5f, top=(ay<c.y?ay:c.y)-.5f;
+    const float right=(bx>c.x?bx:c.x)-.5f, bottom=(by>c.y?by:c.y)-.5f;
+    if(right<0.f || bottom<0.f || left>v->w-1 || top>v->h-1) return;
+    const int x0=left<=0.f?0:(int)ceilf(left);
+    const int x1=right>=v->w-1?v->w-1:(int)floorf(right);
+    const int y0=top<=0.f?0:(int)ceilf(top);
+    const int y1=bottom>=v->h-1?v->h-1:(int)floorf(bottom);
+    if(x0>x1 || y0>y1) return;
     float recip=1.f/area;
     for(int y=y0;y<=y1;++y) for(int x=x0;x<=x1;++x) {
         float e0=edge(b,c,x+.5f,y+.5f),e1=edge(c,a,x+.5f,y+.5f),e2=edge(a,b,x+.5f,y+.5f);
@@ -614,6 +630,56 @@ static void render_particles(GalagaVoxel *v,uint64_t frame) {
         }
     }
 }
+/* Arcade tiles don't change on most display frames. Keep their exact
+   projected unit-voxel result, not an approximation rendered at lower res. */
+static void tile_layer(GalagaVoxel *v,const GalagaFrame *f) {
+    const size_t n=(size_t)v->w*v->h;
+    const int cache_hit=v->hud_w==v->w && v->hud_h==v->h &&
+        !memcmp(v->hud_tiles,f->tiles,sizeof(v->hud_tiles)) &&
+        !memcmp(v->hud_colors,f->colors,sizeof(v->hud_colors));
+    if(!cache_hit) {
+        v->hud_w=0;
+        galaga_tile_pixels(f,v->overlay);
+        unsigned visible=0;
+        for(size_t i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) visible+=(v->overlay[i]!=0);
+        v->stats.hud_pixels=visible;
+        if(n>v->hud_capacity) {
+            uint32_t *b=realloc(v->hud_surface,n*sizeof(*b));
+            if(b){v->hud_surface=b;v->hud_capacity=n;}
+        }
+        if(n>v->hud_capacity) {
+            memset(v->depth,0,n*sizeof(*v->depth));
+            pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);
+            return;
+        }
+        memset(v->hud_surface,0,n*sizeof(*v->hud_surface));
+        memset(v->depth,0,n*sizeof(*v->depth));
+        uint32_t *scene=v->rgb;
+        v->rgb=v->hud_surface;
+        pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);
+        v->rgb=scene;
+        size_t count=0;
+        for(size_t i=0;i<n;++i) count+=(v->hud_surface[i]!=0);
+        if(count>v->hud_sparse_capacity) {
+            HudPixel *b=realloc(v->hud_pixels,count*sizeof(*b));
+            if(b){v->hud_pixels=b;v->hud_sparse_capacity=count;}
+        }
+        if(count>v->hud_sparse_capacity) {
+            for(size_t i=0;i<n;++i) if(v->hud_surface[i]) scene[i]=v->hud_surface[i];
+            return;
+        }
+        v->hud_used=0;
+        for(uint32_t i=0;i<n;++i) if(v->hud_surface[i])
+            v->hud_pixels[v->hud_used++]=(HudPixel){i,v->hud_surface[i]};
+        memcpy(v->hud_tiles,f->tiles,sizeof(v->hud_tiles));
+        memcpy(v->hud_colors,f->colors,sizeof(v->hud_colors));
+        v->hud_visual_pixels=visible;
+        v->hud_w=v->w;
+        v->hud_h=v->h;
+    }
+    v->stats.hud_pixels=v->hud_visual_pixels;
+    for(size_t i=0;i<v->hud_used;++i) v->rgb[v->hud_pixels[i].offset]=v->hud_pixels[i].color;
+}
 /* Cabinet comparison mode: the original raster, integer-scaled when it fits. */
 static void original_view(GalagaVoxel *v,const GalagaFrame *f,int w,int h) {
     galaga_draw(f,v->overlay);
@@ -721,15 +787,14 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
         }
     }
     // The cabinet's text and life icons stay readable in both modes.
-    memset(v->depth,0,n*sizeof(*v->depth));
-    if(pilot) console(v,f);
-    memset(v->depth,0,n*sizeof(*v->depth));
+    if(pilot) {
+        memset(v->depth,0,n*sizeof(*v->depth));
+        console(v,f);
+    }
     v->view=HUD;
     v->cy=h*.5f;
     v->scale=fminf(fmaxf(1.f,w-6.f)/(float)GALAGA_WIDTH,fmaxf(1.f,h-8.f)/(float)GALAGA_HEIGHT);
-    galaga_tile_pixels(f,v->overlay);
-    for(size_t i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) if(v->overlay[i]) ++v->stats.hud_pixels;
-    pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);
+    tile_layer(v,f);
     *pixels=v->rgb;
     return 1;
 }

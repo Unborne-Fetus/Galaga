@@ -82,7 +82,7 @@ def main():
         check=page.get_by_role('button',name='Check for updates',exact=True)
         status=page.locator('#update-status')
         check.click()
-        assert status.inner_text()=='Checking for updates…'
+        assert status.text_content()=='Checking for updates…'
         page.evaluate("""window.finishCheck([{tag_name:'v99.0.0'},
           {tag_name:'native-v90.0.0',draft:true},{tag_name:'native-v42.0.1-rc.10'}])""")
         page.get_by_text('Update available: v42.0.1-rc.10').wait_for()

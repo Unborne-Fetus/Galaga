@@ -48,6 +48,7 @@ static uint8 sfr_6820; //galaga_interrupt_enable_1_w
 static uint8 gctl_two_plyr_game;
 int gctl_is_two_player(void) { return gctl_two_plyr_game!=0; }
 static uint8 gctl_credit_cnt;
+int gctl_coin_count_ready(void) { return io_input[0]==gctl_credit_cnt; }
 //static uint8 ds30_susp_plyr_obj_data[0x30]; // c_player_active_switch
 
 // forward declarations
@@ -1681,22 +1682,11 @@ void f_0977(void)
             // leave the "space" following the 'T'
             DE--; // advances one cell to the right (note: bottom row, so not de-20!)
 
-            // only upper digit of BCD credit cnt
-            if (io_input[0] > 9) // then rotate "10's" nibble into lower nibble and display it.
-            {
-                // putc 10's place digit...
-                // help ... BCD!
-            }
-
-            // putc_ones_place_digit
-
-            // and  #0x0F;  // only lower digit of BCD credit cnt
-
-            m_tile_ram[ DE-- ] = io_input[0]; // putc 1's place digit.
-
-            DE--; // one more space to be sure two cells are covered.
-
-            m_tile_ram[ DE-- ] = 0x24;
+            // The host supplies a decimal count, unlike the original BCD port.
+            const uint8 coins=io_input[0];
+            if(coins>=10) m_tile_ram[DE--]=coins/10;
+            m_tile_ram[DE--]=coins%10;
+            m_tile_ram[DE]=0x24;
         }
         //  jr   l_09E1_update_game_state
     }

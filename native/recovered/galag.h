@@ -482,6 +482,7 @@ void c_tdelay_3(void);
 void bmbr_setup_fltq_boss(uint8, uint16);
 void bmbr_setup_fltq_drone(uint8, uint16);
 void c_player_active_switch(void);
+int gctl_coin_count_ready(void);
 void fghtr_resv_draw(void);
 
 /* gg1-5.c */
