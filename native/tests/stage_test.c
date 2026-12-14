@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../recovered/gg1-3.c"
+#include "../recovered/task_man.h"
 #define CHECK(test) do { if(!(test)) { fprintf(stderr,"Stage check failed at line %d: %s\n",__LINE__,#test);return 1; } } while(0)
 int main(void) {
     const uint8 bonus[4][2]={{10,0xb8},{15,0xb9},{20,0xbc},{30,0xbd}};
@@ -28,5 +29,16 @@ int main(void) {
         CHECK(!memcmp(expected,ds_new_stage_parms,sizeof expected));
         CHECK(ds_new_stage_parms[0x0a]==(stage<3 || (stage&3)==3?0:10));
     }
+    // Formation changeover remains active for the whole slide and then clears.
+    memset(sprt_mctl_objs,0x80,sizeof(sprt_mctl_objs[0])*0x80);
+    glbls9200.flip_screen=0;
+    task_actv_tbl_0[0x0e]=1;
+    fmtn_mv_tmr=0x7d;
+    fmtn_hpos.spcoords[20].word=0x100;
+    f_1D32();
+    CHECK(task_actv_tbl_0[0x0e]==1 && fmtn_mv_tmr==0x7e);
+    CHECK(fmtn_hpos.spcoords[20].word==0xff);
+    f_1D32();
+    CHECK(task_actv_tbl_0[0x0e]==0 && fmtn_mv_tmr==0x7e);
     puts("ORIGINAL STAGE TABLES PASS: all 64 challenging-stage selections and repeated initialization");return 0;
 }

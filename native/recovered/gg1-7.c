@@ -754,6 +754,10 @@ static void c_0550(void)
     uint8 const *pHLtmp;
     uint8 *HL;
     uint8 *DE;
+    const unsigned voice=b_9A70_5[2];
+    if(voice>2) return;
+    HL=&b_9A60[voice*5+1];
+    DE=&b_9A60[voice*5+5];
     uint8 const *p_snd_fx_data_9A70_0A;
     int tmp_060D = 0;
     uint16 BC, tmp16DE, tmp16HL;
@@ -801,40 +805,12 @@ static void c_0550(void)
         A--;
     }
 
-    // l_059F:
-    switch (b_9A70_5[ 2 ]) // voice_select
-    {
-    case 2: // freq 2
-        HL = &b_9A60[0x0B];
-        break;
-    case 1: // freq 1
-        HL = &b_9A60[0x06];
-        break;
-    case 0: // freq 0
-        HL = &b_9A60[0x01];
-        break;
-    }
-
     // shift out 4 nibbles from lsn to msn (only low 4-bits of each register)
     // BC = dw_06A9_ndat[n] divided by hi-nibble of sound-effect ^ 2
     *HL = BC;
     *(HL + 1) = BC >> 4;
     *(HL + 2) = BC >> 8;
     *(HL + 3) = BC >> 12;
-
-    // voice_select
-    switch (b_9A70_5[2])
-    {
-    case 2:
-        DE = &b_9A60[0x0F]; // vol 2
-        break;
-    case 1:
-        DE = &b_9A60[0x0A]; // vol 1
-        break;
-    case 0:
-        DE = &b_9A60[0x05]; // vol 0
-        break;
-    }
 
     if (0x0C == *p_snd_fx_data_9A70_0A)
     {

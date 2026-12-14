@@ -983,18 +983,17 @@ static const uint8 d_bmbr_boss_wingm_idcs[] =
 ;;---------------------------------------------------------------------------*/
 void f_1D32(void)
 {
-    uint8 tmr;
-    uint8 A;
-
-    tmr = fmtn_mv_tmr & 0x7F; // and  #0x7F
-
-    if (0x7E != tmr) // jr   z,l_1D72
-    {
-        fmtn_mv_tmr += 1;
-
+    if ((fmtn_mv_tmr&0x7f)==0x7e) {
+        task_actv_tbl_0[0x0E]=0;
+        return;
     }
-
-    task_actv_tbl_0[0x0E] = A;
+    const int direction=((fmtn_mv_tmr>>7)^glbls9200.flip_screen)&1?1:-1;
+    ++fmtn_mv_tmr;
+    for(unsigned row=10;row<16;++row)
+        fmtn_hpos.spcoords[row*2].word=(fmtn_hpos.spcoords[row*2].word+direction)&0x1ff;
+    const uint8 base=ds3_92A0_frame_cts[0]&0xfc;
+    objs_dispatcher(base|1);
+    objs_dispatcher(base|3);
 }
 
 /*=============================================================================

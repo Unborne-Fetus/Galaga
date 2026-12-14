@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 static unsigned reached, active, bonus_mask, score_base[2], hit_count[2], score_armed, violations;
-static int old_x[64], last_sign;
+static int old_x[64], last_sign, flight_style;
 static int slot_x(const GalagaFrame *f,unsigned i) { return (int)f->positions[i]-8; }
 static int slot_y(const GalagaFrame *f,unsigned i) { return (int)f->positions[i+1]-32+256*(f->attributes[i+1]&1); }
 static int clip(int n,int a,int b) {return n<a?a:n>b?b:n;}
@@ -40,7 +40,7 @@ static void challenge_result(const GalagaFrame *f) {
 }
 static int tick(const GalagaFrame *f,void *unused) {
     (void)unused;
-    unsigned keys=f->number==180?GALAGA_START:0;
+    unsigned keys=f->number==(unsigned)(180+flight_style*3)?GALAGA_START:0;
     if(f->game_state==GALAGA_PLAYING) {
         if(f->stage>reached) { reached=f->stage; printf("stage=%u frame=%llu hits=%u shots=%u lives=%u\n",reached,(unsigned long long)f->number,f->hits,f->shots,f->reserves);fflush(stdout); }
         challenge_result(f);
@@ -50,7 +50,7 @@ static int tick(const GalagaFrame *f,void *unused) {
         const int ship_y=slot_y(f,0x62);
         int direction=0,best=-999999;
         for(int dir=-1;dir<=1;++dir) {
-            const int nx=clip(ship+dir*22,8,210);
+            const int nx=clip(ship+dir*(22+2*(flight_style/3)),8,210);
             int score=-16000;
             for(unsigned i=0;i<0x60;i+=2) {
                 if(!(f->ship_mask&(UINT64_C(1)<<(i/2)))) continue;
@@ -58,7 +58,7 @@ static int tick(const GalagaFrame *f,void *unused) {
                 if(y<0||y>234||x<0||x>222) continue;
                 const int vx=clip(x-old_x[i/2],-4,4);
                 const int tx=clip(x+vx*(245-y)/9,7,215);
-                int value=500-abs(nx-tx)*9+y;
+                int value=500-abs(nx-tx)*9+y*(flight_style%3+1);
                 if(value>score) score=value;
             }
             for(unsigned i=0x68;i<=0x76;i+=2) {
@@ -93,11 +93,12 @@ static int tick(const GalagaFrame *f,void *unused) {
     galaga_set_input(keys);
     return f->number<40000;
 }
-int main(void) {
+int main(int argc,char **argv) {
+    if(argc>1) flight_style=clip(atoi(argv[1]),0,15);
     galaga_run(tick,NULL);
     if(reached<9 || bonus_mask!=3 || violations) {
         fprintf(stderr,"Playthrough failed: stage=%u bonus mask=%u invalid bonus results=%u\n",reached,bonus_mask,violations);
-        return 1;
+        return violations?2:1;
     }
     puts("ARCADE PLAYTHROUGH PASS: ordinary movement and fire reached Stage 9 and cleared two bonus rounds");
     return 0;

@@ -497,6 +497,7 @@ uint16 j_string_out_pe(uint8, uint16, uint8);
 
 /* new_stage.c */
 void stg_bombr_setparms(void);
+void objs_dispatcher(uint8);
 
 
 #endif // _GALAG_H_

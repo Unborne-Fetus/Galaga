@@ -75,6 +75,9 @@ Original upstream files and hashes are listed in
 - Correct the [stage table wrap and clone-attack threshold](https://github.com/neiderm/arcade/blob/248be0d9d80e04cf24ec5eaa1a2b50aa2f90795f/galag/galagao_ASxxx/rom0/new_stage.s).
   The four-stage loop starts at 27, not 28; the threshold is zero on the first
   two stages and during challenges, and ten otherwise.
+- Restore the movement and exit conditions of the formation transition task
+  [`f_1D32`](https://github.com/neiderm/arcade/blob/248be0d9d80e04cf24ec5eaa1a2b50aa2f90795f/galag/galagao_ASxxx/rom0/gg1-2_fx.s)
+  instead of writing an uninitialized task state.
 
 Native assets consist of the original character/sprite graphics, palette and
 lookup tables, plus the sound waveform PROM. They are compiled C arrays, not

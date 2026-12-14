@@ -70,7 +70,7 @@ static const uint8 atkw_mctl_cinits[36];
 
 // function prototypes
 static void atkw_eclass_init(uint8 *, uint8 *, uint8, uint8);
-static void objs_dispatcher(uint8);
+void objs_dispatcher(uint8);
 
 /*=============================================================================
 ;; f_2000()
