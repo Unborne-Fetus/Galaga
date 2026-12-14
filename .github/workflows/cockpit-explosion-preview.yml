@@ -1,0 +1,46 @@
+name: Verify isolated Galaga cockpit explosion preview
+on:
+  push:
+    branches: [preview/cockpit-explosion]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.19'
+          actions-cache-folder: emsdk-cache
+      - run: |
+          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/web --parallel 3
+          ctest --test-dir build/web --output-on-failure
+      - run: |
+          python -m pip install -r native/tests/requirements-web.txt
+          python -m playwright install --with-deps chromium
+      - name: Test the real cockpit player explosion in Chromium
+        run: |
+          mkdir -p build/pointer/play
+          cp docs/index.html build/pointer/index.html
+          cp build/web/galaga.js build/web/galaga.wasm build/web/galaga-build.json build/pointer/play/
+          python -m http.server 4173 --bind 127.0.0.1 --directory build/pointer > build/http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          python native/tests/browser_cockpit_explosion.py http://127.0.0.1:4173/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Galaga-Cockpit-Explosion-Browser-Checks
+          path: |
+            build/explosion-check/
+            build/http.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Cockpit-Explosion-Web-Preview
+          path: build/pointer/
