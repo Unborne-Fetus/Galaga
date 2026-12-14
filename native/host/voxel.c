@@ -11,7 +11,7 @@ enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58, SHOT_SLOTS=10, TAIL_POINT
 typedef struct { float x,y; } StreakPoint;
 typedef struct { uint32_t offset,color; } HudPixel;
 typedef struct { StreakPoint points[TAIL_POINTS]; unsigned used; int wide; } Streak;
-enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR, ARCADE_ACTOR, COCKPIT_HULL };
+enum { ARCADE, COCKPIT, HUD, COCKPIT_ACTOR, ARCADE_ACTOR, COCKPIT_HULL, COCKPIT_CANNON };
 static const float COCKPIT_EYE_Y=430.f, COCKPIT_EYE_Z=70.f;
 typedef struct { float x,y,vx,bank,pitch,turn; int tracked; } Motion;
 struct GalagaVoxel {
@@ -79,7 +79,7 @@ static Point project(const GalagaVoxel *v,Vec p) {
         return (Point){v->cx+sx,v->cy+sy,1.f/d};
     }
     // The HUD's front pixel grid stays crisp while the unit cube sides are visible.
-    float x=(p.x-112.f+(v->view==HUD?-.88f:.38f)*p.z)*v->scale+v->cx;
+    float x=(p.x-112.f+(v->view==HUD?-.88f:v->view==COCKPIT_CANNON?0.f:.38f)*p.z)*v->scale+v->cx;
     float y=(p.y-144.f+(v->view==HUD?-.69f:-.28f)*p.z)*v->scale+v->cy;
     return (Point){x,y,170.f+p.z};
 }
@@ -475,14 +475,26 @@ static void spar(GalagaVoxel *v,float x1,float y1,float x2,float y2,float width,
     panel_quad(v,d,c,g,h,tint(color,153));
 }
 // Extruded quadrilateral for smooth, low-profile cockpit artwork.
-static void cockpit_plate(GalagaVoxel *v,const Vec top[4],float thickness,uint32_t color) {
-    for(int i=0;i<4;++i) {
-        const int j=(i+1)%4;
-        Vec a=top[i],b=top[j],c=b,d=a;
-        c.z-=thickness;d.z-=thickness;
-        panel_quad(v,a,b,c,d,tint(color,i==3?175:125));
+static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,float far_w,uint32_t ink) {
+    // Mirrored six-point section: flat top with two low, matching chamfers.
+    static const float side[]={-1.f,-1.f,-.72f,.72f,1.f,1.f};
+    static const float height[]={1.4f,2.9f,4.8f,4.8f,2.9f,1.4f};
+    static const unsigned shade[]={154,203,255,203,154,123};
+    Vec near[6],far[6];
+    for(int i=0;i<6;++i) {
+        near[i]=(Vec){112.f+near_w*side[i],near_y,height[i]};
+        far[i]=(Vec){112.f+far_w*side[i],far_y,height[i]};
     }
-    panel_quad(v,top[0],top[1],top[2],top[3],color);
+    for(int i=0;i<6;++i) {
+        const int j=(i+1)%6;
+        panel_quad(v,near[i],far[i],far[j],near[j],tint(ink,shade[i]));
+    }
+    // Close the cross-section with two quads for the shallow solid end.
+    for(int end=0;end<2;++end) {
+        Vec *r=end?far:near;
+        panel_quad(v,r[0],r[1],r[4],r[5],tint(ink,157));
+        panel_quad(v,r[1],r[2],r[3],r[4],tint(ink,181));
+    }
 }
 static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     float old=v->scale, old_w=v->cx, old_y=v->cy;
@@ -515,19 +527,17 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int has_ship=frame->positions[0x62] &&
         !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
     if(has_ship) {
-        const float z=4.8f;
-        // Match the sketch: one narrow white stem and a red, slightly
-        // asymmetric cap. Keep both surfaces smooth, without raised trim.
-        const Vec stem[4]={{108.4f,273.f,z},{108.4f,223.18f,z},
-                           {115.6f,222.32f,z},{115.6f,273.f,z}};
-        const Vec tip[4]={{101.6f,224.f,z},{101.9f,211.5f,z},
-                          {122.3f,211.5f,z},{120.8f,221.7f,z}};
-        cockpit_plate(v,stem,3.3f,0xffe9efff);
-        cockpit_plate(v,tip,3.3f,0xffed2542);
+        // One slim, centered silhouette. Red is a material change on the
+        // same barrel, not a wider head or a raised band.
+        v->view=COCKPIT_CANNON;
+        cannon_span(v,273.f,7.6f,223.f,6.9f,0xffe9efff);
+        cannon_span(v,223.f,6.9f,211.5f,6.9f,0xffed2542);
+        cannon_span(v,211.5f,6.9f,208.5f,5.2f,0xffed2542);
         if(frame->number<v->flash) {
-            panel_quad(v,(Vec){110.f,210.9f,z},(Vec){111.f,207.1f,z},
-                         (Vec){113.f,207.1f,z},(Vec){114.f,210.9f,z},0xffffefbf);
+            panel_quad(v,(Vec){110.f,208.2f,4.8f},(Vec){111.f,204.4f,4.8f},
+                         (Vec){113.f,204.4f,4.8f},(Vec){114.f,208.2f,4.8f},0xffffefbf);
         }
+        v->view=ARCADE;
         ++v->stats.cockpit_mounts;
     }
     // Compact center radar with no opaque fascia beside it.
