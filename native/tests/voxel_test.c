@@ -4,7 +4,7 @@
 #include <string.h>
 
 static GalagaVoxel *scene;
-static unsigned trail,seen, profiles,cockpit_bolts,mount;
+static unsigned trail,seen, profiles,cockpit_bolts,mount,cannon_faces;
 static int errors;
 static const char *capture;
 static void check(int value,const char *message) {
@@ -139,7 +139,21 @@ static int during_game(const GalagaFrame *f,void *unused) {
             mount|=stats.cockpit_mounts;
         }
     }
-    return (seen!=255 || profiles!=7 || cockpit_bolts!=3 || !mount || f->number<1200) && f->number<5000;
+    if(f->number>1155 && f->number%6==0 && cannon_faces!=3) {
+        const uint32_t *p;
+        const int w=672,h=576;
+        if(!galaga_voxel_render(scene,f,GALAGA_VIEW_COCKPIT,w,h,&p))return 0;
+        if(galaga_voxel_stats(scene).cockpit_mounts) {
+            unsigned left=0,right=0;
+            for(int y=370;y<442;++y) for(int x=w/2-56;x<w/2+56;++x) {
+                left+=p[y*w+x]==0xff821424;
+                right+=p[y*w+x]==0xff951729;
+            }
+            if(left>40 && left>2*right && !(cannon_faces&1)) {cannon_faces|=1;ppm("side-left",p,w,h);}
+            if(right>40 && right>2*left && !(cannon_faces&2)) {cannon_faces|=2;ppm("side-right",p,w,h);}
+        }
+    }
+    return (seen!=255 || profiles!=7 || cockpit_bolts!=3 || !mount || cannon_faces!=3 || f->number<1200) && f->number<5000;
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
@@ -158,6 +172,7 @@ int main(int argc,char **argv) {
     check((seen&64)!=0,"turning enemy fighters bank");
     check((seen&128)!=0,"blast debris remains visible past the old expiry");
     check(mount==1,"a single underbelly model appears during live cockpit play");
+    check(cannon_faces==3,"steering reveals each of the cannon cap side faces");
     check(cockpit_bolts==3,"both firing directions visibly use three-dimensional cockpit bolts");
     check(profiles==7,"three distinct cockpit profiles observed during live combat");
     if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");

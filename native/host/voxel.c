@@ -79,11 +79,14 @@ static Point project(const GalagaVoxel *v,Vec p) {
         return (Point){v->cx+sx,v->cy+sy,1.f/d};
     }
     if(v->view==COCKPIT_CANNON) {
-        // Offset the camera slightly above and to one side of the mounted
-        // emitter, exposing its walls without changing the symmetric mesh.
+        // Combine the camera's smooth lateral follow with the ship's bank.
+        // The upper face stays anchored while its apparent side swaps as
+        // the pilot steers; the mesh itself remains symmetric.
         const float z=p.z-4.8f;
         const float perspective=1.f+.0018f*(p.y-218.f);
-        return (Point){v->cx+((p.x-112.f)*perspective+.95f*z)*v->scale,
+        const float side=fmaxf(-1.35f,fminf(1.35f,
+            .32f+(v->camera_x-112.f)*.011f+v->motion[0x62/2].bank*1.6f));
+        return (Point){v->cx+((p.x-112.f)*perspective+side*z)*v->scale,
                        v->cy+(p.y-145.344f-.65f*z)*v->scale,170.f+p.z};
     }
     // The HUD's front pixel grid stays crisp while the unit cube sides are visible.
@@ -540,8 +543,8 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         // arcade cannon angular. Only the tip corners have a small chamfer.
         v->view=COCKPIT_CANNON;
         cannon_span(v,273.f,9.1f,218.f,9.1f,0.f,0xffe9efff);
-        cannon_span(v,218.f,15.3f,187.5f,15.3f,2.6f,0xffed2542);
-        cannon_span(v,187.5f,15.3f,186.5f,14.4f,2.6f,0xffed2542);
+        cannon_span(v,218.f,18.8f,187.5f,18.8f,2.6f,0xffed2542);
+        cannon_span(v,187.5f,18.8f,186.5f,17.9f,2.6f,0xffed2542);
         if(frame->number<v->flash) {
             panel_quad(v,(Vec){109.5f,186.2f,7.4f},(Vec){110.5f,181.5f,7.4f},
                          (Vec){113.5f,181.5f,7.4f},(Vec){114.5f,186.2f,7.4f},0xffffefbf);
