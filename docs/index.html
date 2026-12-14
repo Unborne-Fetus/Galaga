@@ -32,6 +32,18 @@
 .pause-card.mesh-ready :is(button,a):focus-visible{outline:none}
 .pause-card.mesh-ready :is(button,a):hover:not(:focus){background:transparent}
 .pause-card.mesh-ready :is(button,a):focus::before{display:none}
+/* galaga-cabinet-only: the native canvas and in-game overlays are the display. */
+main{padding:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:0}
+main>header,main>p,main>footer,main>nav{display:none}
+#screen{height:100svh;box-shadow:none}
+@media(orientation:portrait){#screen{position:relative;width:min(100%,calc(100svh * 7 / 9));height:auto;aspect-ratio:7/9}#canvas{position:absolute;inset:0}}
+@media(pointer:coarse){
+ body.game-running main>nav{display:flex;gap:5px;margin:2px auto 0;max-width:min(100%,520px);padding:2px 4px max(2px,env(safe-area-inset-bottom))}
+ body.game-running #screen{height:max(132px,calc(100svh - 62px))}
+ body.game-running nav button{padding:4px 7px;min-height:44px;font-size:13px}
+ @media(orientation:portrait){body.game-running #screen{height:auto;width:min(100%,calc(max(132px,100svh - 94px) * 7 / 9))}}
+ @media(max-height:430px){body.game-running #screen{height:max(110px,calc(100svh - 48px))}body.game-running nav button{min-height:34px}}
+}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
