@@ -3,6 +3,7 @@
 #include "capture.h"
 #include "profile.h"
 #include <setjmp.h>
+#include <stdio.h>
 #include <string.h>
 
 static uint8_t tiles[1024], colors[1024], sprite_code[128], sprite_pos[128], sprite_ctrl[128], star_regs[6];
@@ -19,12 +20,18 @@ static uint64_t frame_number;
 static unsigned star_phase;
 static int pending_start;
 static unsigned saved_best=GALAGA_SCORE_DEFAULT;
+static GalagaScore table[GALAGA_TOP_COUNT];
+static unsigned board_revision,initials_entry;
+void galaga_set_score_table(const GalagaScore *scores) {
+    if(scores) memcpy(table,scores,sizeof table);
+}
+const GalagaScore *galaga_get_score_table(void) { return table; }
 
 /* The original score row stores six decimal glyphs, least significant first. */
-static unsigned best_from_tiles(void) {
+static unsigned score_from_tiles(unsigned address) {
     unsigned score=0;
     for(int i=5;i>=0;--i) {
-        const unsigned glyph=tiles[0x3ed+i];
+        const unsigned glyph=tiles[address+i];
         if(glyph>9 && glyph!=0x24) return 0;
         score=10*score+(glyph==0x24?0:glyph);
     }
@@ -38,6 +45,81 @@ void galaga_set_saved_best(unsigned score) {
     saved_best=score>=GALAGA_SCORE_DEFAULT && score<=GALAGA_SCORE_LIMIT?score:GALAGA_SCORE_DEFAULT;
 }
 
+
+static void score_line_at(uint8_t *t,uint8_t *cmap,unsigned x,unsigned y,const char *text,unsigned color) {
+    if(y<2||y>33) return;
+    for(;*text && x<28;++text,++x) {
+        const unsigned address=(29-x)*32+y-2;
+        const char c=*text;
+        t[address]=(uint8_t)(c==' '?0x24:c=='-'?0x26:c>='0'&&c<='9'?c-'0':
+                                  c>='A'&&c<='Z'?c-'A'+10:0x24);
+        cmap[address]=(uint8_t)color;
+    }
+}
+static void score_line(unsigned x,unsigned y,const char *text,unsigned color) {
+    score_line_at(tiles,colors,x,y,text,color);
+}
+static void draw_score_rows(uint8_t *t,uint8_t *c,unsigned y,const GalagaScore *board,unsigned highlight) {
+    static const char *const places[]={"1ST","2ND","3RD","4TH","5TH"};
+    score_line_at(t,c,3,y,"PLACE   SCORE     NAME",4);
+    for(unsigned i=0;i<GALAGA_TOP_COUNT;++i) {
+        char number[8];
+        const GalagaScore *p=&board[i];
+        if(p->points) snprintf(number,sizeof number,"%6u",p->points);
+        else memcpy(number,"   ---",7);
+        const unsigned style=i==highlight?2:0;
+        score_line_at(t,c,3,y+2+2*i,places[i],style);
+        score_line_at(t,c,10,y+2+2*i,number,style);
+        score_line_at(t,c,20,y+2+2*i,p->points?p->initials:"---",style);
+    }
+}
+void galaga_show_score_rows(void) { draw_score_rows(tiles,colors,17,table,GALAGA_TOP_COUNT); }
+void galaga_render_score_table(uint8_t t[1024],uint8_t c[1024]) {
+    memset(t,0x24,1024);
+    memset(c,0,1024);
+    score_line_at(t,c,9,8,"LOCAL TOP 5",2);
+    draw_score_rows(t,c,14,table,GALAGA_TOP_COUNT);
+    if(!table[0].points) score_line_at(t,c,5,28,"NO RECORDED SCORES",4);
+    score_line_at(t,c,7,31,"F4 OR ESC CLOSE",4);
+}
+
+void galaga_offer_initials(unsigned player) {
+    const unsigned points=score_from_tiles(player?0x3e3:0x3f8);
+    const unsigned rank=galaga_scores_rank(table,points);
+    if(rank>=GALAGA_TOP_COUNT) return;
+    GalagaScore pending[GALAGA_TOP_COUNT];
+    memcpy(pending,table,sizeof pending);
+    char name[4]="AAA";
+    if(!galaga_scores_insert(pending,points,name)) return;
+    if(rank==0) b_9AA0[0x0c]=1;
+    else b_9AA0[0x10]=(uint8_t)(rank+1);
+    unsigned cursor=0,held=0,repeat=0,last=input_keys;
+    initials_entry=1;
+    score_line(9,6,"LOCAL TOP 5",2);
+    score_line(4,8,"ENTER YOUR INITIALS",4);
+    score_line(2,28,"LEFT RIGHT CHANGE LETTER",4);
+    score_line(2,30,"FIRE NEXT   START SAVE",4);
+    for(unsigned frame=0;frame<1212 && cursor<3;++frame) {
+        memcpy(pending[rank].initials,name,4);
+        draw_score_rows(tiles,colors,12,pending,rank);
+        score_line(20,15+2*rank,"   ",0);
+        if((frame&16)==0) score_line(20+cursor,15+2*rank,"-",2);
+        _updatescreen(1);
+        const unsigned edge=input_keys&~last;
+        const unsigned dir=input_keys&(GALAGA_LEFT|GALAGA_RIGHT);
+        last=input_keys;
+        if(dir!=held) {held=dir;repeat=0;} else if(dir) ++repeat;
+        if((dir==GALAGA_LEFT||dir==GALAGA_RIGHT) && (!repeat || (repeat>=18 && repeat%6==0))) {
+            if(dir==GALAGA_RIGHT) name[cursor]=name[cursor]=='Z'?'A':(char)(name[cursor]+1);
+            else name[cursor]=name[cursor]=='A'?'Z':(char)(name[cursor]-1);
+        }
+        if(edge&GALAGA_START) break;
+        if(edge&GALAGA_FIRE) ++cursor;
+    }
+    initials_entry=0;
+    if(galaga_scores_insert(table,points,name)) ++board_revision;
+    b_9AA0[0x0c]=b_9AA0[0x10]=0;
+}
 
 void galaga_set_input(unsigned keys) { input_keys=keys; }
 unsigned galaga_get_frame(void) { return (unsigned)frame_number; }
@@ -76,7 +158,7 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles(),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,score_from_tiles(0x3ed),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase,initials_entry,board_revision};
     capture_frame(&frame.capture_stage,&frame.capture_boss,&frame.capture_beam);
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;
@@ -104,6 +186,7 @@ int _updatescreen(int blocking) {
 int galaga_run(GalagaFrameCallback callback, void *user) {
     frame_callback=callback; callback_user=user;
     input_keys=previous_keys=0; frame_number=0; pending_start=0; star_phase=22u*256u;
+    board_revision=initials_entry=0;
     io_input[0]=0; io_input[1]=io_input[2]=255;
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));
     if(setjmp(game_exit)) return 0;

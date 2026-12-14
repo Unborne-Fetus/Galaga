@@ -60,7 +60,7 @@ void hiscore_heroes(void)
     text_out_ce(hiscore_scrn_txt[0]);  // "THE GALACTIC HEROES"
     text_out_ce(hiscore_scrn_txt[1]);  // "-- BEST 5 --"  '-' == $26
 
-//    hiscore_scrn(); // c_puts_top5scores
+    galaga_show_score_rows();
 }
 
 /*=============================================================================

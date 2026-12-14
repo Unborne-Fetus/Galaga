@@ -666,7 +666,7 @@ static int gctl_plyr_terminate(void)
         } // jr   nz,l_0540
 
         c_sctrl_playfld_clr();
-        //call c_top5_dlg_proc();
+        galaga_offer_initials(plyr_actv.plyr_nbr);
 
         b_9AA0[0x10] = 0; // sound-fx count/enable registers, hi-score music
 

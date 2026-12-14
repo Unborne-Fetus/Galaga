@@ -1,6 +1,7 @@
 #ifndef GALAGA_NATIVE_H
 #define GALAGA_NATIVE_H
 #include <stdint.h>
+#include "galaga_scores.h"
 
 enum { GALAGA_PLAYING = 3 };
 enum GalagaKey {
@@ -16,6 +17,7 @@ typedef struct GalagaFrame {
     unsigned capture_stage,capture_boss,capture_beam,dual_fighter;
     unsigned player,two_player;
     unsigned star_phase;
+    unsigned initials_entry,board_revision;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 
@@ -23,6 +25,9 @@ typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
 void galaga_set_saved_best(unsigned score);
+void galaga_set_score_table(const GalagaScore *scores);
+const GalagaScore *galaga_get_score_table(void);
+void galaga_render_score_table(uint8_t tiles[1024],uint8_t colors[1024]);
 unsigned galaga_get_frame(void);
 unsigned galaga_get_stage(void);
 unsigned galaga_get_two_player(void);

@@ -447,6 +447,8 @@ extern uint8 ds_new_stage_parms[];
 /* gg1-4.c */
 void cpu0_post(void);
 void hiscore_heroes(void);
+void galaga_show_score_rows(void);
+void galaga_offer_initials(unsigned player);
 
 /* galag.c */
 int _updatescreen(int);

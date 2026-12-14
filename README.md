@@ -15,8 +15,8 @@ graphics and synthesizes the three-voice waveform audio. See
 
 **This is an experimental reconstruction.** Startup, inputs, rendered frames,
 generated PCM and a scripted game session are checked. Complete arcade parity,
-all stages and capture/rescue need further validation. The HUD high score lasts
-for the running session; initials entry and persistent scores are unfinished.
+all stages and capture/rescue need further validation. The cabinet high score
+and Local Top Scores are saved on the device or browser profile.
 The previous Godot recreation is preserved in
 [legacy/godot](legacy/godot/) and is excluded from the native builds.
 
@@ -46,6 +46,7 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | Tab | Switch between arcade and cockpit view |
 | F2 | Toggle original pixels and the overhead voxel view |
 | F3 | Switch between remastered stereo and original cabinet audio |
+| F4 | Open or close Local Top Scores |
 | F11 | Fullscreen |
 | ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
@@ -84,6 +85,13 @@ surface strips are cached to reduce geometry work. Projectiles leave short
 trails built from their actual positions. Original pixels are unchanged.
 The camera button mirrors Tab for touch devices. The cockpit radar marks actual
 enemy contacts by family and excludes debris and shots.
+
+## Local Top Scores
+
+Local Top Scores lists the five best finished games on this device. Enter
+three initials after a qualifying game with Left/Right to change letters, Fire
+to advance, and Start to save. These entries are separate from the cabinet’s
+default 20,000 high score and are not uploaded automatically.
 
 ## Local two-player arcade
 
@@ -175,3 +183,7 @@ Run `galaga_probe --frames 18000` for a scripted session, or add
 also checks these paths with AddressSanitizer and UndefinedBehaviorSanitizer.
 
 See [notices and upstream attribution](native/NOTICES.md).
+
+### Optional global score sharing
+
+Local scores need no network. The separate [community scoreboard service](online-leaderboard/README.md) can be connected when hosted. On Web select **Global scores**; desktop uses **F5** with `GALAGA_LEADERBOARD_URL` configured. Opening it never submits a score. The community board is self-reported.

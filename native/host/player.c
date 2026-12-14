@@ -24,60 +24,126 @@ static GalagaVoxel *voxel;
 static int tex_width,tex_height,cockpit,arcade_pixels,classic_audio,render_error;
 static unsigned rendered_frames;
 static GalagaRenderBudget voxel_budget;
-enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, SOUND_KEY=16384, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY|SOUND_KEY };
+enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, SOUND_KEY=16384, SCORES_KEY=32768, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY|SOUND_KEY|SCORES_KEY };
 #ifndef __EMSCRIPTEN__
 static int pause_selection, pause_smoke_seen;
 static SDL_GameController *pad;
 static unsigned pad_previous;
 static int pad_axis, smoke_pad_index=-1;
 static unsigned smoke_pad_x;
-static char *profile_path;
+static char *profile_path,*scores_path;
 static unsigned resume_blocked;
 
+#endif
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE unsigned galaga_local_score_points(unsigned index) {
+    return index<GALAGA_TOP_COUNT?galaga_get_score_table()[index].points:0;
+}
+EMSCRIPTEN_KEEPALIVE unsigned galaga_local_score_initials(unsigned index) {
+    if(!galaga_local_score_points(index)) return 0;
+    const char *s=galaga_get_score_table()[index].initials;
+    return (unsigned char)s[0]|((unsigned)(unsigned char)s[1]<<8)|((unsigned)(unsigned char)s[2]<<16);
+}
 #endif
 unsigned galaga_get_view(void) { return (unsigned)cockpit; }
 unsigned galaga_get_rendered_frames(void) { return rendered_frames; }
 
 static uint64_t next_frame;
 static unsigned web_keys,web_presses;
-static int smoke, paused, muted;
+static int smoke, paused, muted, scores_visible, scores_was_paused;
 static unsigned observed_stage,observed_shots;
 static GalagaProfile profile={GALAGA_SCORE_DEFAULT,0,0,0,0};
 static int profile_dirty;
 static uint64_t profile_write_frame;
 
-static void load_profile(void) {
-    char data[64]={0};
-    if(smoke) return;
-#ifdef __EMSCRIPTEN__
+static unsigned saved_board_revision,last_seen_board_revision;
+#ifndef __EMSCRIPTEN__
+static char *player_file(const char *base,const char *leaf) {
+    size_t size=strlen(base)+strlen(leaf)+1;
+    char *path=SDL_malloc(size);
+    if(path) snprintf(path,size,"%s%s",base,leaf);
+    return path;
+}
+static void load_record(const char *path,char *data,size_t size) {
+    SDL_RWops *file=path?SDL_RWFromFile(path,"rb"):NULL;
+    if(!file) return;
+    const size_t n=SDL_RWread(file,data,1,size);
+    SDL_RWclose(file);
+    if(n==size || memchr(data,0,n)) data[0]=0;
+    else data[n]=0;
+}
+static int store_record(const char *path,const char *data) {
+    if(!path) return 0;
+    char *temp=player_file(path,".tmp");
+    if(!temp) return 0;
+    SDL_RWops *file=SDL_RWFromFile(temp,"wb");
+    int ok=0;
+    if(file) {
+        const size_t n=strlen(data);
+        const int written=SDL_RWwrite(file,data,1,n)==n;
+        const int closed=SDL_RWclose(file)==0;
+#ifdef _WIN32
+        wchar_t *src=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",temp,strlen(temp)+1);
+        wchar_t *dst=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",path,strlen(path)+1);
+        ok=written && closed && src && dst &&
+           MoveFileExW(src,dst,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+        if(!ok && src) DeleteFileW(src);
+        SDL_free(src);SDL_free(dst);
+#else
+        ok=written && closed && rename(temp,path)==0;
+        if(!ok) remove(temp);
+#endif
+    }
+    SDL_free(temp);
+    return ok;
+}
+#else
+static void load_record(const char *key,char *data,size_t size) {
     EM_ASM({
         try {
-            const value=localStorage.getItem('galaga.profile.v1');
-            if(value&&value.length<$1){
+            let key='';
+            for(let i=0;HEAPU8[$0+i];i++)key+=String.fromCharCode(HEAPU8[$0+i]);
+            const value=localStorage.getItem(key);
+            if(value&&value.length<$2){
                 for(let i=0;i<value.length;i++) {
                     const ch=value.charCodeAt(i);
-                    HEAPU8[$0+i]=ch>0&&ch<128?ch:63;
+                    HEAPU8[$1+i]=ch>0&&ch<128?ch:63;
                 }
-                HEAPU8[$0+value.length]=0;
+                HEAPU8[$1+value.length]=0;
             }
         } catch {}
-    },data,sizeof data);
-#else
+    },key,data,size);
+}
+static int store_record(const char *key,const char *data) {
+    return EM_ASM_INT({
+        try {
+            let key='',value='';
+            for(let i=0;HEAPU8[$0+i];i++)key+=String.fromCharCode(HEAPU8[$0+i]);
+            for(let i=0;HEAPU8[$1+i];i++)value+=String.fromCharCode(HEAPU8[$1+i]);
+            localStorage.setItem(key,value);return 1;
+        } catch {return 0;}
+    },key,data);
+}
+#define profile_path "galaga.profile.v1"
+#define scores_path "galaga.scoreboard.v1"
+#endif
+static void load_profile(void) {
+    char data[64]={0},board_data[GALAGA_BOARD_RECORD_CAP]={0};
+    GalagaScore board[GALAGA_TOP_COUNT]={{0}};
+    if(smoke) return;
+#ifndef __EMSCRIPTEN__
     char *base=SDL_GetPrefPath("GalagaRemaster","Galaga");
     if(base) {
-        size_t len=strlen(base)+sizeof "profile.txt";
-        profile_path=SDL_malloc(len);
-        if(profile_path) snprintf(profile_path,len,"%sprofile.txt",base);
+        profile_path=player_file(base,"profile.txt");
+        scores_path=player_file(base,"scoreboard.txt");
         SDL_free(base);
     }
-    SDL_RWops *file=profile_path?SDL_RWFromFile(profile_path,"rb"):NULL;
-    if(file) {
-        const size_t n=SDL_RWread(file,data,1,sizeof data);
-        SDL_RWclose(file);
-        if(n==sizeof data || memchr(data,0,n)) data[0]=0;
-    }
 #endif
+    load_record(profile_path,data,sizeof data);
+    load_record(scores_path,board_data,sizeof board_data);
+    if(galaga_scores_parse(board_data,board)) galaga_set_score_table(board);
     profile=galaga_profile_parse(data);
+    if(board[0].points>profile.best) profile.best=board[0].points;
     cockpit=profile.cockpit;
     muted=profile.muted;
     arcade_pixels=profile.original;
@@ -91,43 +157,14 @@ static void save_profile(void) {
     profile.muted=muted;
     profile.original=arcade_pixels;
     profile.classic_audio=classic_audio;
-    if(!galaga_profile_format(data,sizeof data,profile)) return;
-#ifdef __EMSCRIPTEN__
-    if(EM_ASM_INT({
-        try {
-            let value='';
-            for(let i=0;i<$1&&HEAPU8[$0+i];i++)value+=String.fromCharCode(HEAPU8[$0+i]);
-            localStorage.setItem('galaga.profile.v1',value);return 1;
-        } catch {return 0;}
-    },data,sizeof data)) profile_dirty=0;
-#else
-    if(!profile_path) return;
-    size_t len=strlen(profile_path)+sizeof ".tmp";
-    char *temporary=SDL_malloc(len);
-    if(!temporary) return;
-    snprintf(temporary,len,"%s.tmp",profile_path);
-    SDL_RWops *file=SDL_RWFromFile(temporary,"wb");
-    if(file) {
-        const size_t n=strlen(data);
-        const int written=SDL_RWwrite(file,data,1,n)==n;
-        const int closed=SDL_RWclose(file)==0;
-        if(written && closed) {
-#ifdef _WIN32
-            wchar_t *src=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",temporary,strlen(temporary)+1);
-            wchar_t *dst=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",profile_path,strlen(profile_path)+1);
-            if(src && dst && MoveFileExW(src,dst,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) profile_dirty=0;
-            if(profile_dirty && src) DeleteFileW(src);
-            SDL_free(src);SDL_free(dst);
-#else
-            if(rename(temporary,profile_path)==0) profile_dirty=0;
-#endif
-        }
-    }
-#ifndef _WIN32
-    if(profile_dirty && file) remove(temporary);
-#endif
-    SDL_free(temporary);
-#endif
+    if(galaga_profile_format(data,sizeof data,profile) && store_record(profile_path,data))
+        profile_dirty=0;
+}
+static void save_scoreboard(unsigned revision) {
+    if(smoke || revision==saved_board_revision) return;
+    char data[GALAGA_BOARD_RECORD_CAP];
+    if(galaga_scores_format(data,sizeof data,galaga_get_score_table()) && store_record(scores_path,data))
+        saved_board_revision=revision;
 }
 static void announce_view(void) {
 #ifdef __EMSCRIPTEN__
@@ -177,6 +214,19 @@ static void show_pause(int show) {
     EM_ASM({if (Module.galagaShowPause) Module.galagaShowPause(!!$0);},show);
 #endif
 }
+static void toggle_scores(void) {
+    if(scores_visible) {
+        scores_visible=0;
+        show_pause(scores_was_paused);
+    } else {
+        scores_was_paused=paused;
+        scores_visible=1;
+        if(!paused) show_pause(1);
+    }
+#ifdef __EMSCRIPTEN__
+    EM_ASM({if(Module.galagaShowScores)Module.galagaShowScores(!!$0);},scores_visible);
+#endif
+}
 static void toggle_mute(void) {
     muted=!muted;
     profile_dirty=1;
@@ -204,7 +254,18 @@ static void present(const GalagaFrame *f) {
     int width=0,height=0;
     if(SDL_GetRendererOutputSize(renderer,&width,&height)<0) return;
     if(width<1 || height<1) return;
-    const int original=!cockpit && arcade_pixels;
+    GalagaFrame view;
+    static const uint8_t hidden[128]={0};
+    static uint8_t score_tiles[1024],score_colors[1024];
+    if(scores_visible) {
+        view=*f;
+        galaga_render_score_table(score_tiles,score_colors);
+        view.tiles=score_tiles;view.colors=score_colors;
+        view.sprites=view.positions=view.attributes=hidden;
+        view.stage=view.game_state=view.capture_beam=0;
+        f=&view;
+    }
+    const int original=scores_visible || f->initials_entry || (!cockpit && arcade_pixels);
     const int adaptive=cockpit && !paused && !smoke && f->game_state==GALAGA_PLAYING;
     const uint64_t started=adaptive?SDL_GetPerformanceCounter():0;
     SDL_Rect destination, *target=NULL;
@@ -234,12 +295,12 @@ static void present(const GalagaFrame *f) {
         SDL_DestroyTexture(texture);texture=next;tex_width=w;tex_height=h;
     }
     const uint32_t *pixels;
-    if(!galaga_voxel_render(voxel,f,cockpit?GALAGA_VIEW_COCKPIT:
-                           arcade_pixels?GALAGA_VIEW_ORIGINAL:GALAGA_VIEW_VOXEL,w,h,&pixels) ||
+    if(!galaga_voxel_render(voxel,f,original?GALAGA_VIEW_ORIGINAL:
+                           cockpit?GALAGA_VIEW_COCKPIT:GALAGA_VIEW_VOXEL,w,h,&pixels) ||
        SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
        SDL_RenderCopy(renderer,texture,NULL,target)<0) { render_error=1; return; }
 #ifndef __EMSCRIPTEN__
-    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,classic_audio,galaga_update_status());
+    if(paused && !scores_visible) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,classic_audio,galaga_update_status());
 #endif
     SDL_RenderPresent(renderer);
     if(adaptive) {
@@ -309,6 +370,40 @@ static unsigned controller_input(void) {
            (B(BACK)?VIEW_KEY:0)|(B(DPAD_UP)?PAD_UP:0)|(B(DPAD_DOWN)?PAD_DOWN:0);
 #undef B
 }
+static int global_board_address(const char *url) {
+    if(!url || strlen(url)>210) return 0;
+    const char *s=NULL;
+    if(!strncmp(url,"https://",8)) s=url+8;
+    else if(!strncmp(url,"http://localhost",16) &&
+            (!url[16]||url[16]==':'||url[16]=='/')) s=url+7;
+    else if(!strncmp(url,"http://127.0.0.1",16) &&
+            (!url[16]||url[16]==':'||url[16]=='/')) s=url+7;
+    if(!s||!*s||*s=='/') return 0;
+    for(;*s;++s) {
+        const unsigned c=(unsigned char)*s;
+        if((c>='a'&&c<='z') || (c>='A'&&c<='Z') || (c>='0'&&c<='9') ||
+           c=='.'||c=='-'||c=='_'||c=='/'||c==':') continue;
+        return 0;
+    }
+    return 1;
+}
+static void open_global_board(void) {
+    const char *site=SDL_getenv("GALAGA_LEADERBOARD_URL");
+    if(!global_board_address(site)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga global scores",
+            "No leaderboard is connected. Set GALAGA_LEADERBOARD_URL to the scoreboard HTTPS address. Local scores are still available with F4.",window);
+        return;
+    }
+    char target[280];
+    const GalagaScore *earned=galaga_get_score_table();
+    // A URL fragment is not transmitted; the board only receives the score
+    // if the player explicitly chooses Share score on the next page.
+    if(earned[0].points && earned[0].initials[0])
+        snprintf(target,sizeof target,"%s#initials=%.3s&points=%u",site,earned[0].initials,earned[0].points);
+    else snprintf(target,sizeof target,"%s",site);
+    if(SDL_OpenURL(target)<0)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga global scores","Could not open the scoreboard in your browser.",window);
+}
 static int activate_menu(void) {
     switch(pause_selection) {
     case 0: show_pause(0);break;
@@ -323,7 +418,8 @@ static int activate_menu(void) {
         break;
     case 4: toggle_pixels();break;
     case 5: toggle_audio();break;
-    case 6: return 0;
+    case 6: toggle_scores();break;
+    case 7: return 0;
     }
     return 1;
 }
@@ -333,7 +429,7 @@ static int tick(const GalagaFrame *f,void *unused) {
     (void)unused;
     unsigned presses=0,pad_keys=0;
 #ifdef __EMSCRIPTEN__
-    const int playing=f->game_state==GALAGA_PLAYING;
+    const int playing=f->game_state==GALAGA_PLAYING && !f->initials_entry;
     if(playing!=web_playing) {
         web_playing=playing;
         EM_ASM({if(Module.galagaPlaying)Module.galagaPlaying(!!$0);},playing);
@@ -346,28 +442,44 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) {
                 presses=web_keys=web_presses=0;
 #ifndef __EMSCRIPTEN__
-                if(f->game_state==GALAGA_PLAYING && !paused && !smoke) show_pause(1);
+                if(f->game_state==GALAGA_PLAYING && !f->initials_entry && !paused && !smoke) show_pause(1);
 #endif
             }
 #ifndef __EMSCRIPTEN__
             if(e.type==SDL_CONTROLLERDEVICEREMOVED && pad &&
                e.cdevice.which==SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))) {
                 SDL_GameControllerClose(pad);pad=NULL;pad_axis=0;
-                if(f->game_state==GALAGA_PLAYING && !paused) show_pause(1);
+                if(f->game_state==GALAGA_PLAYING && !f->initials_entry && !paused) show_pause(1);
                 find_controller();
             }
             if(e.type==SDL_CONTROLLERDEVICEADDED) find_controller();
 #endif
             if(e.type==SDL_KEYDOWN && !e.key.repeat) {
                 SDL_Keycode key=e.key.keysym.sym;
+#ifndef __EMSCRIPTEN__
+                if(key==SDLK_F5 && !f->initials_entry && !smoke) {
+                    presses=web_keys=web_presses=0;
+                    if(f->game_state==GALAGA_PLAYING && !scores_visible && !paused) show_pause(1);
+                    open_global_board();
+                    continue;
+                }
+#endif
+                if(key==SDLK_F4 && !f->initials_entry) {
+                    presses=web_keys=web_presses=0;toggle_scores();continue;
+                }
+                if(scores_visible) {
+                    if(key==SDLK_ESCAPE || key==SDLK_p) toggle_scores();
+                    continue;
+                }
                 if(key==SDLK_ESCAPE || key==SDLK_p) {
                     presses=web_keys=web_presses=0;
-                    show_pause(!paused);continue;
+                    if(!f->initials_entry) show_pause(!paused);
+                    continue;
                 }
                 if(paused) {
 #ifndef __EMSCRIPTEN__
-                    if(key==SDLK_UP) pause_selection=(pause_selection+6)%7;
-                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%7;
+                    if(key==SDLK_UP) pause_selection=(pause_selection+7)%8;
+                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%8;
                     if((key==SDLK_RETURN || key==SDLK_KP_ENTER) && !activate_menu()) return 0;
 #endif
                     continue;
@@ -384,14 +496,16 @@ static int tick(const GalagaFrame *f,void *unused) {
         if((SDL_GetWindowFlags(window)&SDL_WINDOW_INPUT_FOCUS) || smoke) {
             const unsigned held=controller_input(), edge=held&~pad_previous;
             pad_previous=held;
-            if(paused) {
+            if(scores_visible) {
+                if(edge&(PAUSE_KEY|PAD_BACK|PAD_ACCEPT)) toggle_scores();
+            } else if(paused) {
                 if(edge&(PAUSE_KEY|PAD_BACK)) show_pause(0);
                 else {
-                    if(edge&PAD_UP) pause_selection=(pause_selection+6)%7;
-                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%7;
+                    if(edge&PAD_UP) pause_selection=(pause_selection+7)%8;
+                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%8;
                     if((edge&PAD_ACCEPT) && !activate_menu()) return 0;
                 }
-            } else if((edge&PAUSE_KEY) && f->game_state==GALAGA_PLAYING) show_pause(1);
+            } else if((edge&PAUSE_KEY) && f->game_state==GALAGA_PLAYING && !f->initials_entry) show_pause(1);
             else {
                 if(edge&VIEW_KEY) toggle_view();
                 pad_keys=(held&(GALAGA_LEFT|GALAGA_RIGHT|GALAGA_AUTO_FIRE))|(edge&(GALAGA_START|GALAGA_START_P2|GALAGA_FIRE));
@@ -400,7 +514,12 @@ static int tick(const GalagaFrame *f,void *unused) {
 #endif
         unsigned host_presses=web_presses&HOST_KEYS;
         web_presses&=~HOST_KEYS;
-        if(host_presses&PAUSE_KEY) { presses=web_keys=web_presses=0;show_pause(!paused); }
+        if((host_presses&SCORES_KEY) && !f->initials_entry) toggle_scores();
+        if(host_presses&PAUSE_KEY) {
+            presses=web_keys=web_presses=0;
+            if(scores_visible) toggle_scores();
+            else if(!f->initials_entry) show_pause(!paused);
+        }
         if(host_presses&VIEW_KEY) toggle_view();
         if(host_presses&MUTE_KEY) toggle_mute();
         if(host_presses&PIXEL_KEY) toggle_pixels();
@@ -486,6 +605,9 @@ static int tick(const GalagaFrame *f,void *unused) {
         else if(f->number>600) keys|=(f->number/120)%2?GALAGA_LEFT:GALAGA_RIGHT;
     }
     galaga_set_input(keys);
+    if(f->board_revision!=saved_board_revision &&
+       (f->board_revision!=last_seen_board_revision || f->number%60==0)) save_scoreboard(f->board_revision);
+    last_seen_board_revision=f->board_revision;
     if(f->game_state==GALAGA_PLAYING && f->arcade_best>profile.best) {
         profile.best=f->arcade_best;
         profile_dirty=1;
@@ -512,7 +634,7 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: 1-player start  2: alternating 2-player start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: pixels / voxels  F3: original / remastered audio  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: 1-player start  2: alternating 2-player start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: pixels / voxels  F3: original / remastered audio  F4: local top scores  F5: global scoreboard  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();
@@ -552,10 +674,11 @@ int main(int argc,char **argv) {
 #endif
     galaga_run(tick,0);
     save_profile();
+    save_scoreboard(last_seen_board_revision);
 #ifndef __EMSCRIPTEN__
     if(pad) SDL_GameControllerClose(pad);
     if(smoke_pad_index>=0) SDL_JoystickDetachVirtual(smoke_pad_index);
-    SDL_free(profile_path);
+    SDL_free(profile_path);SDL_free(scores_path);
 #endif
     if(audio) SDL_CloseAudioDevice(audio);
     galaga_voxel_destroy(voxel);

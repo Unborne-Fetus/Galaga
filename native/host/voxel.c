@@ -479,66 +479,75 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     v->scale=fminf(v->w/224.f,v->h/288.f);
     v->cx=v->w*.5f; v->cy=v->h*.5f;
     float edge_x=(float)v->w/v->scale*.5f+1.f;
-    float length=edge_x-49.f;
     v->view=ARCADE;
     const int player_two=frame->two_player && frame->player;
     const uint32_t trim=player_two?0xffb58059:0xff78a8a5;
     const uint32_t spar_tint=player_two?0xff69513d:0xff405d75;
-    // Stepped dashboard volume: mirrored structural ribs, inset electronics and status lamps.
+    // A shallow instrument coaming and continuous canopy rails leave the
+    // center pane open. Side controls stay outside the classic flight lane
+    // at widescreen aspect ratios; only the narrow kick panels frame 4:5.
     for(int side=0;side<2;++side) {
         float sign=side?1.f:-1.f;
-        float lower=112.f+sign*edge_x*.76f, mid=112.f+sign*edge_x*.92f, upper=112.f+sign*edge_x*.84f;
-        spar(v,lower,268.f,mid,198.f,3.3f,0xff25394f);
-        spar(v,mid,198.f,upper,32.f,2.3f,0xff20334a);
-        spar(v,upper,32.f,112.f+sign*edge_x*.63f,-11.f,2.5f,0xff2d4156);
-        spar(v,lower-sign*.85f,267.f,mid-sign*.85f,199.f,.5f,0xff607a8c);
-        spar(v,mid-sign*.85f,198.f,upper-sign*.85f,35.f,.45f,spar_tint);
-        for(int j=0;j<4;++j) {
-            float t=(j+1)*.17f;
-            box(v,lower+(mid-lower)*t,268.f-70.f*t,6.f,1.4f,2.f,1.f,0xff487b85,ALL);
+        float outer=112.f+sign*(edge_x-2.f);
+        float horn=112.f+sign*edge_x*.92f;
+        float shoulder=112.f+sign*edge_x*.77f;
+        float sill=112.f+sign*edge_x*.62f;
+        float rail_shoulder=112.f+sign*edge_x*.91f;
+        float lower=112.f+sign*edge_x*.67f;
+        panel_quad(v,(Vec){112.f+sign*48.f,269.f,.5f},(Vec){outer,225.f,.5f},
+                     (Vec){outer,292.f,.5f},(Vec){112.f+sign*48.f,292.f,.5f},0xff152333);
+        panel_quad(v,(Vec){112.f+sign*45.f,284.f,.65f},(Vec){outer,275.f,.65f},
+                     (Vec){outer,293.f,.65f},(Vec){112.f+sign*45.f,293.f,.65f},0xff111d2d);
+        panel_quad(v,(Vec){112.f+sign*46.f,277.f,2.f},(Vec){sill,259.f,2.f},
+                     (Vec){outer,245.f,2.f},(Vec){outer,284.f,2.f},0xff253648);
+        panel_quad(v,(Vec){sill,260.f,2.1f},(Vec){outer,251.f,2.1f},
+                     (Vec){outer,282.f,2.1f},(Vec){sill,278.f,2.1f},0xff1b2a3c);
+        spar(v,112.f+sign*44.f,270.f,sill,250.f,1.3f,0xff354b61);
+        spar(v,sill,250.f,outer,224.f,1.45f,0xff465f74);
+        spar(v,sill,249.f,outer,222.6f,.27f,trim);
+        spar(v,lower,257.f,outer,239.f,1.f,0xff111f31);
+        spar(v,lower,277.f,outer,269.f,.63f,0xff455b71);
+
+        // Structural frame: dark strut, brushed inner bevel and inset fasteners.
+        // The upper rim hugs the actual window edge, not the enemy formation.
+        spar(v,outer,226.f,horn,152.f,4.8f,0xff172637);
+        spar(v,horn,152.f,rail_shoulder,63.f,3.8f,0xff203344);
+        spar(v,rail_shoulder,63.f,shoulder,19.f,3.6f,0xff203344);
+        spar(v,shoulder,19.f,112.f+sign*edge_x*.48f,-4.f,3.f,0xff263c50);
+        spar(v,outer-sign*2.5f,224.f,horn-sign*2.5f,151.f,.95f,0xff526c82);
+        spar(v,horn-sign*1.9f,150.f,rail_shoulder-sign*1.9f,64.f,.75f,0xff496578);
+        spar(v,rail_shoulder-sign*1.8f,64.f,shoulder-sign*1.8f,20.f,.68f,0xff5b7888);
+        spar(v,shoulder-sign*2.f,20.f,112.f+sign*edge_x*.48f,-2.f,.5f,spar_tint);
+        for(int i=0;i<4;++i) {
+            float t=(i+1)/5.f, rx=outer+(horn-outer)*t;
+            box(v,rx-1.1f,226.f-74.f*t,4.5f,2.2f,2.2f,.7f,0xff8294a2,ALL);
         }
-        float x=side?161.f:112.f-edge_x;
-        box(v,x,263.f,1.f,length,28.f,4.f,0xff101d31,ALL);
-        const float hull_edge=112.f+sign*edge_x*.66f;
-        const float corner=112.f+sign*(edge_x-2.f);
-        panel_quad(v,(Vec){hull_edge,258.5f,2.5f},(Vec){corner,244.f,2.5f},
-                     (Vec){corner,273.f,2.5f},(Vec){hull_edge,277.f,2.5f},0xff1c2c49);
-        spar(v,hull_edge,254.f,corner,239.f,1.1f,0xff364c64);
-        spar(v,hull_edge,252.2f,corner,237.2f,.38f,trim);
-        for(int pad=0;pad<5;++pad) {
-            float t=(pad+1)/7.f;
-            const float xx=hull_edge+(corner-hull_edge)*t,yy=260.f-15.f*t;
-            box(v,xx-1.5f,yy,4.f,3.f,3.0f,2.5f,0xff384456,ALL);
-            box(v,xx-1.2f,yy+.2f,5.5f,2.4f,.55f,.5f,pad%2==0?0xffd39454:0xff598ca5,ALL);
+
+        float console_x=side?112.f+edge_x*.57f:112.f-edge_x*.57f-31.f;
+        box(v,console_x,263.f,3.f,31.f,12.f,2.f,0xff496071,ALL);
+        box(v,console_x+1.f,264.f,4.f,29.f,9.f,1.f,0xff091721,ALL);
+        for(int j=0;j<10;++j) {
+            const int live=side?j<7:j<4;
+            box(v,console_x+2.6f+j*2.65f,266.f,5.f,1.55f,4.f,.5f,
+                live?(side?0xff71b7a6:0xff7ca9c7):0xff253644,ALL);
         }
-        float console_x=side?168.f:16.f;
-        box(v,console_x,264.f,3.f,40.f,15.f,3.f,0xff31465a,ALL);
-        box(v,console_x+2.f,266.f,4.f,36.f,9.f,1.f,0xff070f22,ALL);
-        for(int j=0;j<9;++j) {
-            float bar=(float)((19*j+11*(int)v->pilot+7*side)%6+1);
-            box(v,console_x+4.f+j*3.5f,274.f-bar,5.f,1.4f,bar,1.f,j>6?0xffff943c:0xff54b7ad,ALL);
+        for(int i=0;i<4;++i) {
+            float px=console_x+2.f+i*7.f;
+            box(v,px,278.f,3.f,5.4f,2.5f,.75f,0xff0f1a26,ALL);
+            box(v,px+.6f,278.1f,3.8f,4.2f,.6f,.3f,i==0?0xffd39659:0xff597785,ALL);
         }
-        // Raised outer canopy supports. They frame the flight lane without blocking it.
-        for(int j=0;j<30;++j) {
-            float px=side?221.f+j*2.1f:3.f-(j+1)*2.1f;
-            float py=261.f-j*.98f;
-            box(v,px,py,3.f,2.2f,3.f,2.f,0xff344b69,ALL);
-            box(v,px,py,3.6f,2.2f,1.f,1.f,0xff7197ad,ALL);
-            box(v,px,py+2.9f,2.f,2.2f,261.f-py,1.f,0xff142033,ALL);
-        }
-        box(v,x,261.f,2.f,length,1.f,1.f,0xff4e6b84,ALL);
-        for(int i=0;i<12;++i) {
-            float px=side?161.f+i*1.5f:63.f-(i+1)*1.5f;
-            box(v,px,262.f-i*.86f,1.f,1.5f,27.f,3.f,i%4==0?0xff293d57:0xff1b2a42,ALL);
-            box(v,px,261.f-i*.86f,2.f,1.5f,1.f,1.f,0xff63849a,ALL);
-        }
-        for(int i=0;i<8;++i) {
-            float px=side?167.f+i*3.5f:55.f-i*3.5f;
-            box(v,px,281.f,3.f,2.f,2.f,1.f,i%3==0?0xffffa355:0xff51a8ac,ALL);
+        for(int i=0;i<6;++i) {
+            float px=outer-sign*(5.f+i*2.8f);
+            box(v,px-1.1f,255.f,3.f,2.2f,10.f,.65f,0xff101c29,ALL);
         }
     }
-    box(v,66.f,280.f,1.f,92.f,12.f,3.f,0xff15243b,ALL);
-    box(v,86.f,267.f,3.f,52.f,19.f,3.f,0xff42556e,ALL);
+    // Recessed center radar housing, separated from the open view by a
+    // thin coaming. No screen or opaque crossbar extends into the fire arc.
+    panel_quad(v,(Vec){61.f,287.f,2.f},(Vec){80.f,265.f,2.f},
+                 (Vec){144.f,265.f,2.f},(Vec){163.f,287.f,2.f},0xff223548);
+    box(v,76.f,284.f,2.f,72.f,6.f,2.f,0xff132033,ALL);
+    spar(v,81.f,265.f,143.f,265.f,.55f,0xff668297);
+    box(v,86.f,267.f,3.f,52.f,19.f,3.f,0xff42596b,ALL);
     box(v,88.f,268.f,4.f,48.f,16.f,1.f,0xff071525,ALL);
     for(int i=0;i<5;++i)
         box(v,91.f+i*10.f,270.f,4.2f,.32f,12.f,.4f,0xff28505e,ALL);

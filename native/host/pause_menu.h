@@ -92,7 +92,7 @@ static float pause_text_x(const char *s,float x,float w,float unit) {
     return x+(w-(float)strlen(s)*8.f*unit)*.5f;
 }
 static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpit,int muted,int original,int classic_audio,enum GalagaUpdate update) {
-    enum { CARD_W=192, CARD_H=144 };
+    enum { CARD_W=192, CARD_H=157 };
     int u=w/GALAGA_WIDTH<h/GALAGA_HEIGHT?w/GALAGA_WIDTH:h/GALAGA_HEIGHT;
     if(u<1) u=1;
     if(u>5) u=5;
@@ -112,8 +112,8 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
     const char *options[]={"RESUME",cockpit?"ARCADE VIEW":"COCKPIT VIEW",
                           muted?"UNMUTE":"MUTE",update==UPDATE_AVAILABLE?"OPEN RELEASE PAGE":"CHECK FOR UPDATES",
                           original?"USE VOXEL ARCADE":"USE ORIGINAL PIXELS",
-                          classic_audio?"USE REMASTER AUDIO":"USE ORIGINAL AUDIO","QUIT"};
-    for(int i=0;i<7;++i) {
+                          classic_audio?"USE REMASTER AUDIO":"USE ORIGINAL AUDIO","LOCAL TOP SCORES","QUIT"};
+    for(int i=0;i<8;++i) {
         const float row=y+(37+i*13)*u;
         if(i==selection) {
             const uint8_t pointer[8]={128,192,224,240,224,192,128,0};
@@ -123,7 +123,7 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
     }
     const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC BUILD","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED"};
     const char *message=messages[update];
-    pause_text(&m,message,pause_text_x(message,x,width,u),y+132*u,u,1.15f*u,1.05f*u,cyan);
+    pause_text(&m,message,pause_text_x(message,x,width,u),y+145*u,u,1.15f*u,1.05f*u,cyan);
     pause_flush(&m);
 }
 #endif
