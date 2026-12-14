@@ -3,11 +3,11 @@
 #include <stdio.h>
 
 enum { GALAGA_SCORE_DEFAULT=20000, GALAGA_SCORE_LIMIT=999999 };
-typedef struct { unsigned best; int cockpit, muted; } GalagaProfile;
+typedef struct { unsigned best; int cockpit, muted, original; } GalagaProfile;
 
 /* One versioned record, checked in full before any field is trusted. */
 static inline GalagaProfile galaga_profile_parse(const char *s) {
-    const GalagaProfile defaults={GALAGA_SCORE_DEFAULT,0,0};
+    const GalagaProfile defaults={GALAGA_SCORE_DEFAULT,0,0,0};
     GalagaProfile p=defaults;
     if(!s) return defaults;
     const char prefix[]="GALAGA 1 ";
@@ -22,13 +22,18 @@ static inline GalagaProfile galaga_profile_parse(const char *s) {
     p.cockpit=*s++-'0';
     if(*s++!=' ' || (*s!='0' && *s!='1')) return defaults;
     p.muted=*s++-'0';
+    if(*s==' ') {
+        ++s;
+        if(*s!='0' && *s!='1') return defaults;
+        p.original=*s++-'0';
+    }
     if(*s=='\n') ++s;
     if(*s) return defaults;
     p.best=score;
     return p;
 }
 static inline int galaga_profile_format(char *s,size_t size,GalagaProfile p) {
-    const int n=snprintf(s,size,"GALAGA 1 %u %d %d\n",p.best,p.cockpit,p.muted);
+    const int n=snprintf(s,size,"GALAGA 1 %u %d %d %d\n",p.best,p.cockpit,p.muted,p.original);
     return n>=0 && (size_t)n<size;
 }
 #endif

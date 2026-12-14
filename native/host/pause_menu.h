@@ -21,27 +21,28 @@ static void pause_text(SDL_Renderer *r,const char *s,int x,int y,int unit) {
             SDL_Rect p={x+i*unit,y+j*unit,unit,unit};SDL_RenderFillRect(r,&p);
         }
 }
-static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpit,int muted,enum GalagaUpdate update) {
-    int u=w/142<h/116?w/142:h/116;
+static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpit,int muted,int original,enum GalagaUpdate update) {
+    int u=w/142<h/129?w/142:h/129;
     if(u<1) u=1;
     if(u>5) u=5;
-    SDL_Rect frame={(w-134*u)/2,(h-108*u)/2,134*u,108*u};
+    SDL_Rect frame={(w-134*u)/2,(h-121*u)/2,134*u,121*u};
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(r,1,6,14,154);SDL_RenderFillRect(r,NULL);
     SDL_SetRenderDrawColor(r,12,23,41,252);SDL_RenderFillRect(r,&frame);
     SDL_SetRenderDrawColor(r,100,181,224,255);SDL_RenderDrawRect(r,&frame);
     SDL_SetRenderDrawColor(r,178,229,255,255);pause_text(r,"PAUSED",frame.x+10*u,frame.y+8*u,u);
     const char *options[]={"RESUME",cockpit?"ARCADE VIEW":"COCKPIT VIEW",
-                          muted?"UNMUTE":"MUTE",update==UPDATE_AVAILABLE?"OPEN RELEASE PAGE":"CHECK FOR UPDATES","QUIT"};
-    for(int i=0;i<5;++i) {
+                          muted?"UNMUTE":"MUTE",update==UPDATE_AVAILABLE?"OPEN RELEASE PAGE":"CHECK FOR UPDATES",
+                          original?"USE VOXEL ARCADE":"USE ORIGINAL PIXELS","QUIT"};
+    for(int i=0;i<6;++i) {
         SDL_Rect row={frame.x+5*u,frame.y+(22+i*13)*u,124*u,11*u};
         if(i==selection) {
             SDL_SetRenderDrawColor(r,38,77,115,255);SDL_RenderFillRect(r,&row);
         }
         SDL_SetRenderDrawColor(r,235,245,252,255);pause_text(r,options[i],row.x+5*u,row.y+2*u,u);
     }
-    SDL_SetRenderDrawColor(r,178,207,224,255);const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC RELEASE","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED"};
-    pause_text(r,messages[update],frame.x+10*u,frame.y+94*u,u);
+    SDL_SetRenderDrawColor(r,178,207,224,255);const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC BUILD","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED"};
+    pause_text(r,messages[update],frame.x+10*u,frame.y+107*u,u);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
 }
 #endif

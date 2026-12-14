@@ -43,6 +43,7 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | Esc or P | Open or close the pause menu |
 | M | Mute / unmute |
 | Tab | Switch between arcade and cockpit view |
+| F2 | Toggle original pixels and the overhead voxel view |
 | F11 | Fullscreen |
 | ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
@@ -60,7 +61,9 @@ JavaScript and WebAssembly, without manually clearing the browser cache.
 
 ## Voxel remaster
 
-The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
+An optional **Original pixels** setting displays the 224×288 cabinet raster
+with integer scaling when it fits; Tab still switches to the cockpit.
+The overhead voxel camera preserves the 7:9 action area on wide and ultrawide displays.
 The same arcade star palette and motion continue into both mirrored side fields. Tab switches to the first-person
 cockpit during a round. The cockpit faces the formation head-on; both views
 share the same live game. Ships bank as they move, and the level cockpit

@@ -440,6 +440,22 @@ static void render_particles(GalagaVoxel *v,uint64_t frame) {
         }
     }
 }
+/* Cabinet comparison mode: the original raster, integer-scaled when it fits. */
+static void original_view(GalagaVoxel *v,const GalagaFrame *f,int w,int h) {
+    galaga_draw(f,v->overlay);
+    const float fit=fminf(w/(float)GALAGA_WIDTH,h/(float)GALAGA_HEIGHT);
+    const float scale=fit>=1.f?floorf(fit):fit;
+    int rw=(int)(GALAGA_WIDTH*scale),rh=(int)(GALAGA_HEIGHT*scale);
+    if(rw<1) rw=1;
+    if(rh<1) rh=1;
+    int ox=(w-rw)/2,oy=(h-rh)/2;
+    for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+        uint32_t color=0xff000000u;
+        if((unsigned)(x-ox)<(unsigned)rw && (unsigned)(y-oy)<(unsigned)rh)
+            color=v->overlay[(size_t)((y-oy)*GALAGA_HEIGHT/rh)*GALAGA_WIDTH+(x-ox)*GALAGA_WIDTH/rw];
+        v->rgb[(size_t)y*w+x]=color;
+    }
+}
 int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,int h,const uint32_t **pixels) {
     if(!v || !pixels || w<1 || h<1 || w>2048 || h>768) return 0;
     size_t n=(size_t)w*h;
@@ -447,6 +463,12 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
         uint32_t *rgb=malloc(n*sizeof(*rgb)); float *d=malloc(n*sizeof(*d));
         if(!d || !rgb) { free(d); free(rgb); return 0; }
         free(v->rgb); free(v->depth); v->rgb=rgb; v->depth=d; v->capacity=n;
+    }
+    if(cockpit==GALAGA_VIEW_ORIGINAL) {
+        memset(&v->stats,0,sizeof v->stats);
+        original_view(v,f,w,h);
+        *pixels=v->rgb;
+        return 1;
     }
     v->w=w;v->h=h;v->scale=fminf(w/(float)GALAGA_WIDTH,h/(float)GALAGA_HEIGHT);
     int pilot=cockpit && f->stage && f->game_state==GALAGA_PLAYING;

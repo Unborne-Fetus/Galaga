@@ -20,9 +20,9 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_AudioDeviceID audio;
 static GalagaVoxel *voxel;
-static int tex_width,tex_height,cockpit,render_error;
+static int tex_width,tex_height,cockpit,arcade_pixels,render_error;
 static unsigned rendered_frames;
-enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY };
+enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY };
 #ifndef __EMSCRIPTEN__
 static int pause_selection, pause_smoke_seen;
 static SDL_GameController *pad;
@@ -40,7 +40,7 @@ static uint64_t next_frame;
 static unsigned web_keys,web_presses;
 static int smoke, paused, muted;
 static unsigned observed_stage,observed_shots;
-static GalagaProfile profile={GALAGA_SCORE_DEFAULT,0,0};
+static GalagaProfile profile={GALAGA_SCORE_DEFAULT,0,0,0};
 static int profile_dirty;
 static uint64_t profile_write_frame;
 
@@ -78,6 +78,7 @@ static void load_profile(void) {
     profile=galaga_profile_parse(data);
     cockpit=profile.cockpit;
     muted=profile.muted;
+    arcade_pixels=profile.original;
     galaga_set_saved_best(profile.best);
 }
 static void save_profile(void) {
@@ -85,6 +86,7 @@ static void save_profile(void) {
     if(!profile_dirty || smoke) return;
     profile.cockpit=cockpit;
     profile.muted=muted;
+    profile.original=arcade_pixels;
     if(!galaga_profile_format(data,sizeof data,profile)) return;
 #ifdef __EMSCRIPTEN__
     if(EM_ASM_INT({
@@ -123,15 +125,25 @@ static void save_profile(void) {
     SDL_free(temporary);
 #endif
 }
+static void announce_view(void) {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({if(Module.galagaShowView)Module.galagaShowView(!!$0,!!$1);},cockpit,arcade_pixels);
+#endif
+}
 static void toggle_view(void) {
     cockpit=!cockpit;
     profile_dirty=1;
     save_profile();
-#ifdef __EMSCRIPTEN__
-    EM_ASM({if(Module.galagaShowView)Module.galagaShowView(!!$0);},cockpit);
-#endif
+    announce_view();
 }
-
+static void toggle_pixels(void) {
+    arcade_pixels=!arcade_pixels;
+    /* In a pause menu keep the active camera; F2 outside pause previews overhead. */
+    if(!paused) cockpit=0;
+    profile_dirty=1;
+    save_profile();
+    announce_view();
+}
 #ifdef __EMSCRIPTEN__
 static int web_width,web_height,web_playing;
 void galaga_web_resize(int width,int height) {
@@ -177,23 +189,39 @@ static void present(const GalagaFrame *f) {
     int width=0,height=0;
     if(SDL_GetRendererOutputSize(renderer,&width,&height)<0) return;
     if(width<1 || height<1) return;
-    // One aspect-correct scene, with a bounded software backbuffer on large displays.
-    double scale=1.0;
-    if(height>576) scale=576.0/height;
-    if(width*scale>2048) scale=2048.0/width;
-    int w=(int)(width*scale+.5),h=(int)(height*scale+.5);
-    if(w<1 || h<1) return;
+    const int original=!cockpit && arcade_pixels;
+    SDL_Rect destination, *target=NULL;
+    int w,h;
+    if(original) {
+        w=GALAGA_WIDTH;h=GALAGA_HEIGHT;
+        const double fit=width/(double)w<height/(double)h?width/(double)w:height/(double)h;
+        const double scale=fit>=1.0?(int)fit:fit;
+        destination.w=(int)(w*scale);destination.h=(int)(h*scale);
+        if(destination.w<1 || destination.h<1) return;
+        destination.x=(width-destination.w)/2;destination.y=(height-destination.h)/2;
+        target=&destination;
+        SDL_SetRenderDrawColor(renderer,0,0,0,255);
+        SDL_RenderClear(renderer);
+    } else {
+        // One aspect-correct scene, with a bounded software backbuffer on large displays.
+        double scale=1.0;
+        if(height>576) scale=576.0/height;
+        if(width*scale>2048) scale=2048.0/width;
+        w=(int)(width*scale+.5);h=(int)(height*scale+.5);
+        if(w<1 || h<1) return;
+    }
     if(tex_width!=w || tex_height!=h) {
         SDL_Texture *next=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,w,h);
         if(!next) { render_error=1; return; }
         SDL_DestroyTexture(texture);texture=next;tex_width=w;tex_height=h;
     }
     const uint32_t *pixels;
-    if(!galaga_voxel_render(voxel,f,cockpit,w,h,&pixels) ||
+    if(!galaga_voxel_render(voxel,f,cockpit?GALAGA_VIEW_COCKPIT:
+                           arcade_pixels?GALAGA_VIEW_ORIGINAL:GALAGA_VIEW_VOXEL,w,h,&pixels) ||
        SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
-       SDL_RenderCopy(renderer,texture,0,0)<0) { render_error=1; return; }
+       SDL_RenderCopy(renderer,texture,NULL,target)<0) { render_error=1; return; }
 #ifndef __EMSCRIPTEN__
-    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,galaga_update_status());
+    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,galaga_update_status());
 #endif
     SDL_RenderPresent(renderer);
     if(!paused) ++rendered_frames;
@@ -268,7 +296,8 @@ static int activate_menu(void) {
             if(SDL_OpenURL(url)<0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga updates",url,window);
         } else galaga_update_start();
         break;
-    case 4: return 0;
+    case 4: toggle_pixels();break;
+    case 5: return 0;
     }
     return 1;
 }
@@ -311,14 +340,15 @@ static int tick(const GalagaFrame *f,void *unused) {
                 }
                 if(paused) {
 #ifndef __EMSCRIPTEN__
-                    if(key==SDLK_UP) pause_selection=(pause_selection+4)%5;
-                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%5;
+                    if(key==SDLK_UP) pause_selection=(pause_selection+5)%6;
+                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%6;
                     if((key==SDLK_RETURN || key==SDLK_KP_ENTER) && !activate_menu()) return 0;
 #endif
                     continue;
                 }
                 presses|=map_key(key);
                 if(key==SDLK_TAB) toggle_view();
+                if(key==SDLK_F2) toggle_pixels();
                 if(key==SDLK_m) toggle_mute();
                 if(key==SDLK_F11) SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
             }
@@ -330,8 +360,8 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(paused) {
                 if(edge&(PAUSE_KEY|PAD_BACK)) show_pause(0);
                 else {
-                    if(edge&PAD_UP) pause_selection=(pause_selection+4)%5;
-                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%5;
+                    if(edge&PAD_UP) pause_selection=(pause_selection+5)%6;
+                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%6;
                     if((edge&PAD_ACCEPT) && !activate_menu()) return 0;
                 }
             } else if((edge&PAUSE_KEY) && f->game_state==GALAGA_PLAYING) show_pause(1);
@@ -346,6 +376,7 @@ static int tick(const GalagaFrame *f,void *unused) {
         if(host_presses&PAUSE_KEY) { presses=web_keys=web_presses=0;show_pause(!paused); }
         if(host_presses&VIEW_KEY) toggle_view();
         if(host_presses&MUTE_KEY) toggle_mute();
+        if(host_presses&PIXEL_KEY) toggle_pixels();
         if(paused) present(f);
 #ifndef __EMSCRIPTEN__
         if(paused && smoke && !pause_smoke_seen) {
@@ -383,6 +414,14 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(!pause_smoke_seen || !muted || paused) render_error=1;
             if(muted) toggle_mute();
         }
+        if(f->number==1080 || f->number==1100) {
+            SDL_Event event;SDL_zero(event);event.type=SDL_KEYDOWN;event.key.keysym.sym=SDLK_F2;
+            if(SDL_PushEvent(&event)<=0) render_error=1;
+        }
+        if(f->number==1085 && (!arcade_pixels || cockpit || tex_width!=GALAGA_WIDTH || tex_height!=GALAGA_HEIGHT))
+            render_error=1;
+        if(f->number==1105 && (arcade_pixels || cockpit || tex_width==GALAGA_WIDTH))
+            render_error=1;
         if(f->number==1030) {
             const SDL_VirtualJoystickDesc desc={
                 .version=SDL_VIRTUAL_JOYSTICK_DESC_VERSION,.type=SDL_JOYSTICK_TYPE_GAMECONTROLLER,
@@ -440,7 +479,7 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: original pixels / voxels  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();
@@ -472,10 +511,8 @@ int main(int argc,char **argv) {
     else fprintf(stderr,"Audio device unavailable: %s\n",SDL_GetError());
     load_profile();
 #ifdef __EMSCRIPTEN__
-    EM_ASM({
-      if(Module.galagaShowView)Module.galagaShowView(!!$0);
-      if(Module.galagaShowMute)Module.galagaShowMute(!!$1);
-    },cockpit,muted);
+    announce_view();
+    EM_ASM({if(Module.galagaShowMute)Module.galagaShowMute(!!$0);},muted);
 #else
     if(!smoke) find_controller();
 #endif

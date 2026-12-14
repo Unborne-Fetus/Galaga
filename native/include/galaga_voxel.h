@@ -3,6 +3,7 @@
 #include "galaga_media.h"
 
 typedef struct GalagaVoxel GalagaVoxel;
+enum GalagaView { GALAGA_VIEW_VOXEL, GALAGA_VIEW_COCKPIT, GALAGA_VIEW_ORIGINAL };
 typedef struct GalagaVoxelStats {
     unsigned actors, player_shot_pixels, enemy_shot_pixels, hud_pixels, particles, banked_player, banked_enemies, front_hulls, lingering_particles, enemy_profiles;
     unsigned radar_contacts;

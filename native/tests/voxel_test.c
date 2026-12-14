@@ -83,6 +83,15 @@ static int during_game(const GalagaFrame *f,void *unused) {
             profiles|=galaga_voxel_stats(scene).enemy_profiles;
             ppm("cockpit",pixels,w,h);
             check(galaga_voxel_render(scene,f,0,w,h,&pixels) && before==frame_hash(pixels,w*h),"Tab restores identical arcade scene at same frame");
+            static uint32_t cabinet[GALAGA_WIDTH*GALAGA_HEIGHT];
+            galaga_draw(f,cabinet);
+            check(galaga_voxel_render(scene,f,GALAGA_VIEW_ORIGINAL,GALAGA_WIDTH,GALAGA_HEIGHT,&pixels) &&
+                  frame_hash(cabinet,GALAGA_WIDTH*GALAGA_HEIGHT)==frame_hash(pixels,GALAGA_WIDTH*GALAGA_HEIGHT),
+                  "original mode equals the decoded cabinet raster pixel for pixel");
+            check(galaga_voxel_render(scene,f,GALAGA_VIEW_ORIGINAL,1344,576,&pixels) &&
+                  pixels[0]==0xff000000u && pixels[448]==cabinet[0] &&
+                  pixels[2*1344+450]==cabinet[GALAGA_WIDTH+1],
+                  "original mode centers an integer-scaled cabinet on ultrawide");
             check(galaga_voxel_render(scene,f,1,2048,576,&pixels),"render super-ultrawide");
             check(galaga_voxel_render(scene,f,0,224,288,&pixels),"render portrait");
             seen|=16;
