@@ -14,8 +14,8 @@
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
 <div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
-<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
-<p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
+<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
+<p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
 </main>
 <script>
@@ -93,7 +93,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     style.dataset.original=original?'1':'0';
     style.textContent=original?'Use voxel arcade':'Use original pixels';
   },
-  galagaPlaying(active){playing=active;},
+  galagaPlaying(active){playing=active;document.querySelector('#start-two').hidden=active;},
   galagaShowAudio(classic){document.querySelector('#pause-audio').textContent=classic?'Use remastered audio':'Use original audio';},
   galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';},
   onRuntimeInitialized(){statusLabel.textContent='Ready to play.';play.disabled=false;},
@@ -134,7 +134,7 @@ function pollGamepad(){
   const axis=pad.axes[0]||0;
   if(axis<-.43)padAxis=-1;else if(axis>.43)padAxis=1;else if(Math.abs(axis)<.26)padAxis=0;
   const held=(pressed(0)?1:0)|(pressed(1)?2:0)|(pressed(2)?4:0)|(pressed(8)?8:0)|
-    (pressed(9)?16:0)|(pressed(12)?32:0)|(pressed(13)?64:0);
+    (pressed(9)?16:0)|(pressed(12)?32:0)|(pressed(13)?64:0)|(pressed(3)?128:0);
   if(padId!==pad.index){padId=pad.index;padPrevious=held;}
   const edge=held&~padPrevious;
   padPrevious=held;
@@ -152,6 +152,7 @@ function pollGamepad(){
   const bits=((pressed(14)||padAxis<0)?1:0)|((pressed(15)||padAxis>0)?2:0)|((held&4)?32:0);
   if(bits!==gamepadKeys){gamepadKeys=bits;Module._galaga_web_input(keys|gamepadKeys);}
   if(edge&16)pulse(8);
+  if((edge&128)&&!playing)pulse(65536);
   if(edge&1)pulse(4);
 }
 document.querySelector('#pause-button').addEventListener('click',togglePause);

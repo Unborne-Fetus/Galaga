@@ -172,7 +172,7 @@ static void show_pause(int show) {
     next_frame=0;
 #ifndef __EMSCRIPTEN__
     if(show) pause_selection=0;
-    else resume_blocked=GALAGA_START|GALAGA_FIRE|GALAGA_AUTO_FIRE|GALAGA_COIN;
+    else resume_blocked=GALAGA_START|GALAGA_START_P2|GALAGA_FIRE|GALAGA_AUTO_FIRE|GALAGA_COIN;
 #else
     EM_ASM({if (Module.galagaShowPause) Module.galagaShowPause(!!$0);},show);
 #endif
@@ -271,6 +271,7 @@ static unsigned map_key(SDL_Keycode key) {
     case SDLK_SPACE: case SDLK_j: return GALAGA_FIRE;
     case SDLK_x: return GALAGA_AUTO_FIRE;
     case SDLK_RETURN: return GALAGA_START;
+    case SDLK_2: return GALAGA_START_P2;
     case SDLK_5: return GALAGA_COIN;
     default: return 0;
     }
@@ -281,6 +282,7 @@ static unsigned keyboard_input(void) {
     if(k[SDL_SCANCODE_RIGHT] || k[SDL_SCANCODE_D]) result|=GALAGA_RIGHT;
     if(k[SDL_SCANCODE_SPACE] || k[SDL_SCANCODE_J]) result|=GALAGA_FIRE;
     if(k[SDL_SCANCODE_RETURN]) result|=GALAGA_START;
+    if(k[SDL_SCANCODE_2]) result|=GALAGA_START_P2;
     if(k[SDL_SCANCODE_5]) result|=GALAGA_COIN;
     if(k[SDL_SCANCODE_X]) result|=GALAGA_AUTO_FIRE;
     return result;
@@ -303,7 +305,7 @@ static unsigned controller_input(void) {
 #define B(name) SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_##name)
     return ((B(DPAD_LEFT)||pad_axis<0)?GALAGA_LEFT:0)|((B(DPAD_RIGHT)||pad_axis>0)?GALAGA_RIGHT:0)|
            (B(A)?(GALAGA_FIRE|PAD_ACCEPT):0)|(B(X)?GALAGA_AUTO_FIRE:0)|
-           (B(START)?(GALAGA_START|PAUSE_KEY):0)|(B(B)?PAD_BACK:0)|
+           (B(START)?(GALAGA_START|PAUSE_KEY):0)|(B(Y)?GALAGA_START_P2:0)|(B(B)?PAD_BACK:0)|
            (B(BACK)?VIEW_KEY:0)|(B(DPAD_UP)?PAD_UP:0)|(B(DPAD_DOWN)?PAD_DOWN:0);
 #undef B
 }
@@ -392,7 +394,7 @@ static int tick(const GalagaFrame *f,void *unused) {
             } else if((edge&PAUSE_KEY) && f->game_state==GALAGA_PLAYING) show_pause(1);
             else {
                 if(edge&VIEW_KEY) toggle_view();
-                pad_keys=(held&(GALAGA_LEFT|GALAGA_RIGHT|GALAGA_AUTO_FIRE))|(edge&(GALAGA_START|GALAGA_FIRE));
+                pad_keys=(held&(GALAGA_LEFT|GALAGA_RIGHT|GALAGA_AUTO_FIRE))|(edge&(GALAGA_START|GALAGA_START_P2|GALAGA_FIRE));
             }
         } else pad_previous=~0u;
 #endif
@@ -510,7 +512,7 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: pixels / voxels  F3: original / remastered audio  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: 1-player start  2: alternating 2-player start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: pixels / voxels  F3: original / remastered audio  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();

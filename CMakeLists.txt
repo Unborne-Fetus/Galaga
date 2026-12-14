@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.4.4 LANGUAGES C)
+project(GalagaNative VERSION 0.4.5 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -70,6 +70,10 @@ if(BUILD_TESTING)
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
   set_tests_properties(original_two_bonus_round_playthrough original_special_dive PROPERTIES TIMEOUT 40)
+  add_executable(galaga_two_player_tests native/tests/two_player_test.c)
+  target_link_libraries(galaga_two_player_tests PRIVATE galaga_game)
+  add_test(NAME local_alternating_two_player COMMAND galaga_two_player_tests)
+  set_tests_properties(local_alternating_two_player PROPERTIES TIMEOUT 30)
   add_test(NAME original_game_start COMMAND galaga_probe --frames 1800)
   add_test(NAME original_game_session COMMAND galaga_probe --frames 18000)
   set_tests_properties(original_game_start original_game_session PROPERTIES TIMEOUT 40)
@@ -126,7 +130,7 @@ if(GALAGA_BUILD_PLAYER)
       VERBATIM)
     target_link_options(galaga PRIVATE -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1
       -sASYNCIFY_STACK_SIZE=65536
-      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input','_galaga_web_resize','_galaga_get_view','_galaga_get_rendered_frames']"
+      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_two_player','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input','_galaga_web_resize','_galaga_get_view','_galaga_get_rendered_frames']"
       "-sEXPORTED_RUNTIME_METHODS=['callMain']" -sENVIRONMENT=web)
   elseif(MSVC)
     set_property(TARGET galaga PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)

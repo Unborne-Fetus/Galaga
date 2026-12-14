@@ -697,7 +697,7 @@ static int gctl_plyr_terminate(void)
            g_halt(); // jp   z,end_game_halt ... only place to reference this symbol
            return 1; // gctl_stg_restart_hdlr < gctl_supv_stage < gctl_game_runner < g_main < sim_run
        }
-       else if (glbls9200.restart_stage > 1)
+       else if (glbls9200.restart_stage != 1)
        {
             //    jr   nz,_plyr_chg
             //    jp   _respawn_plyrup
@@ -723,7 +723,7 @@ static int gctl_plyr_terminate(void)
         return 0; // gctl_stg_restart_hdlr < gctl_supv_stage < gctl_game_runner
     }
     else if ( 0xFF == plyr_susp.fghtrs_resv  // 0xff when .resv_fghtrs exhausted
-              || 0 != glbls9200.restart_stage )
+              || glbls9200.restart_stage != 1 )
     {
         // allow actv plyr respawn if susp plyr fighters depleted, or on capture event
         plyr_respawn_plyrup(); // jp   ..,_respawn_plyrup ... "Player X" text + _respawn_wait
@@ -786,6 +786,7 @@ static void plyr_chg(void)
 
     // set origin coordinates of formation elements (rows are offset $3E * 2 == $7E)
     gctl_stg_fmtn_hpos_init(0x7E / 2); // ld   a,#0x3F
+    objs_dispatcher(1);objs_dispatcher(3);
 
     // set Cy to disable sound clicks for level tokens on player change
     // (value of A is irrelevant)

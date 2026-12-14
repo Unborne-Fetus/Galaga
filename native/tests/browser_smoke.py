@@ -146,6 +146,15 @@ def main():
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
         page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
+        duo=browser.new_page(viewport={'width':1050,'height':850})
+        duo.on('pageerror',lambda error: errors.append(str(error)))
+        duo.goto(args.url,wait_until='networkidle')
+        duo.locator('#play:not([disabled])').wait_for(timeout=30000)
+        duo.locator('#play').click()
+        duo.wait_for_function('Module._galaga_get_frame()>140',timeout=12000)
+        duo.keyboard.press('2')
+        duo.wait_for_function('Module._galaga_get_two_player()===1 && Module._galaga_get_stage()===1',timeout=16000)
+        duo.locator('#start-two').wait_for(state='hidden')
         browser.close()
     severe=[m['text'] for m in console if m['type']=='error' and 'favicon.ico' not in m['text']]
     report={'state':state,'errors':errors,'console_errors':severe,'console':console}

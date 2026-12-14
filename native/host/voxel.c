@@ -429,6 +429,9 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     float edge_x=(float)v->w/v->scale*.5f+1.f;
     float length=edge_x-49.f;
     v->view=ARCADE;
+    const int player_two=frame->two_player && frame->player;
+    const uint32_t trim=player_two?0xffb58059:0xff78a8a5;
+    const uint32_t spar_tint=player_two?0xff69513d:0xff405d75;
     // Stepped dashboard volume: mirrored structural ribs, inset electronics and status lamps.
     for(int side=0;side<2;++side) {
         float sign=side?1.f:-1.f;
@@ -437,7 +440,7 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         spar(v,mid,198.f,upper,32.f,2.3f,0xff20334a);
         spar(v,upper,32.f,112.f+sign*edge_x*.63f,-11.f,2.5f,0xff2d4156);
         spar(v,lower-sign*.85f,267.f,mid-sign*.85f,199.f,.5f,0xff607a8c);
-        spar(v,mid-sign*.85f,198.f,upper-sign*.85f,35.f,.45f,0xff405d75);
+        spar(v,mid-sign*.85f,198.f,upper-sign*.85f,35.f,.45f,spar_tint);
         for(int j=0;j<4;++j) {
             float t=(j+1)*.17f;
             box(v,lower+(mid-lower)*t,268.f-70.f*t,6.f,1.4f,2.f,1.f,0xff487b85,ALL);
@@ -449,7 +452,7 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         panel_quad(v,(Vec){hull_edge,258.5f,2.5f},(Vec){corner,244.f,2.5f},
                      (Vec){corner,273.f,2.5f},(Vec){hull_edge,277.f,2.5f},0xff1c2c49);
         spar(v,hull_edge,254.f,corner,239.f,1.1f,0xff364c64);
-        spar(v,hull_edge,252.2f,corner,237.2f,.38f,0xff78a8a5);
+        spar(v,hull_edge,252.2f,corner,237.2f,.38f,trim);
         for(int pad=0;pad<5;++pad) {
             float t=(pad+1)/7.f;
             const float xx=hull_edge+(corner-hull_edge)*t,yy=260.f-15.f*t;

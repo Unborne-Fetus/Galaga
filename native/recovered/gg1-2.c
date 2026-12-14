@@ -167,8 +167,48 @@ static void bmbr_setup_fltq(uint8 obj_idx, uint16 p_dat, uint8 rotn_flag)
 ;; OUT:
 ;;  ...
 ;;---------------------------------------------------------------------------*/
+static uint8 suspended_objects[0x30];
+
 void c_player_active_switch(void)
 {
+    // Match the arcade's separate player/task sets and compact 48-object rack.
+    t_plyr_state previous=plyr_actv;
+    plyr_actv=plyr_susp;
+    plyr_susp=previous;
+    for(unsigned i=0;i<0x60;i+=2) {
+        uint8 incoming=suspended_objects[i/2];
+        uint8 outgoing=mrw_sprite.cclr[i].b0&0x7f;
+        if(sprt_mctl_objs[i].state==STAND_BY)
+            outgoing=(mrw_sprite.cclr[i].b0&0x78)|(mrw_sprite.cclr[i].b1&7)|0x80;
+        suspended_objects[i/2]=outgoing;
+        sprt_hit_notif[i]=0;
+        if(incoming&0x80) {
+            mrw_sprite.cclr[i]=(bpair_t){(incoming&0x78)+6,incoming&7};
+            mrw_sprite.ctrl[i]=(bpair_t){0,0};
+            sprt_mctl_objs[i]=(sprt_mctl_obj_t){STAND_BY,0};
+        } else {
+            mrw_sprite.cclr[i].b0=incoming;
+            mrw_sprite.posn[i].b0=0;
+            sprt_mctl_objs[i]=(sprt_mctl_obj_t){INACTIVE,0};
+        }
+    }
+    for(unsigned i=0x60;i<0x80;i+=2) {
+        mrw_sprite.posn[i].b0=0;
+        sprt_mctl_objs[i]=(sprt_mctl_obj_t){INACTIVE,0};
+    }
+    memset(mctl_mpool,0,sizeof(mctl_pool_t)*12);
+    for(unsigned i=0;i<4;++i) bmbr_boss_pool[i].obj_idx=0xff;
+    b_bugs_flying_nbr=0;
+    b_bugs_actv_nbr=plyr_actv.enmy_ct;
+    for(unsigned i=0;i<32;++i) {
+        const uint8 current=task_actv_tbl_0[i];
+        task_actv_tbl_0[i]=task_resv_tbl_0[i];
+        task_resv_tbl_0[i]=current;
+    }
+    task_actv_tbl_0[0]=0;
+    task_resv_tbl_0[0]=0x1f;
+    task_actv_tbl_0[0x14]=task_actv_tbl_0[0x15]=cpu1_task_en[0x05]=0;
+
 }
 
 /*=============================================================================
@@ -405,6 +445,7 @@ static void c_build_token_2(uint8 *D, uint16 *HL)
 void g_taskman_init(void)
 {
     uint8 bc;
+    memset(suspended_objects,0,sizeof suspended_objects);
 
     // memcpy(task_en_actv, task_enable_def, 0x20)
     for (bc = 0; bc < sizeof(task_enable_def); bc++)

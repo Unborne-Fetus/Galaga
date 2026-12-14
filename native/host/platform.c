@@ -41,6 +41,7 @@ void galaga_set_saved_best(unsigned score) {
 void galaga_set_input(unsigned keys) { input_keys=keys; }
 unsigned galaga_get_frame(void) { return (unsigned)frame_number; }
 unsigned galaga_get_stage(void) { return plyr_actv.stg_ct; }
+unsigned galaga_get_two_player(void) { return (unsigned)gctl_is_two_player(); }
 unsigned galaga_get_player_x(void) { return sprite_pos[SPR_IDX_SHIP]; }
 unsigned galaga_get_shots(void) { return plyr_actv.shot_ct; }
 void galaga_sound_write(unsigned reg, uint8_t value) { if(reg<32) galaga_sound_registers[reg]=value&15; }
@@ -50,11 +51,17 @@ void c_io_cmd_wait(void) { /* Recovered routine only invokes the startup test so
 static void update_input(void) {
     unsigned pressed=input_keys&~previous_keys;
     if((pressed&GALAGA_COIN) && io_input[0]<99) ++io_input[0];
-    if(pressed&GALAGA_START) {
-        if(glbls9200.game_state==ATTRACT_MODE && !io_input[0]) { ++io_input[0]; pending_start=1; }
-        else if(glbls9200.game_state==READY_TO_PLAY_MODE && io_input[0]) --io_input[0];
+    const int needed=(pressed&GALAGA_START_P2)?2:(pressed&GALAGA_START)?1:0;
+    if(pending_start && glbls9200.game_state==READY_TO_PLAY_MODE && io_input[0]>=pending_start) {
+        io_input[0]-=(uint8_t)pending_start;
+        pending_start=0;
+    } else if(needed && !pending_start) {
+        if(glbls9200.game_state==READY_TO_PLAY_MODE && io_input[0]>=needed) io_input[0]-=(uint8_t)needed;
+        else if(glbls9200.game_state==ATTRACT_MODE || glbls9200.game_state==READY_TO_PLAY_MODE) {
+            if(io_input[0]<needed) io_input[0]=(uint8_t)needed;
+            pending_start=needed;
+        }
     }
-    if(pending_start && glbls9200.game_state==READY_TO_PLAY_MODE) { --io_input[0]; pending_start=0; }
     io_input[1]=255;
     if(input_keys&GALAGA_LEFT) io_input[1]&=(uint8_t)~8;
     if(input_keys&GALAGA_RIGHT) io_input[1]&=(uint8_t)~2;
@@ -66,7 +73,7 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles(),0,0,0,plyr_actv.dblfghtr};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles(),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player()};
     capture_frame(&frame.capture_stage,&frame.capture_boss,&frame.capture_beam);
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;

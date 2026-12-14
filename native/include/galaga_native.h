@@ -5,7 +5,7 @@
 enum { GALAGA_PLAYING = 3 };
 enum GalagaKey {
     GALAGA_LEFT=1, GALAGA_RIGHT=2, GALAGA_FIRE=4,
-    GALAGA_START=8, GALAGA_COIN=16, GALAGA_AUTO_FIRE=32
+    GALAGA_START=8, GALAGA_COIN=16, GALAGA_AUTO_FIRE=32, GALAGA_START_P2=65536
 };
 typedef struct GalagaFrame {
     uint64_t number;
@@ -14,6 +14,7 @@ typedef struct GalagaFrame {
     uint64_t blast_mask, ship_mask;
     unsigned arcade_best;
     unsigned capture_stage,capture_boss,capture_beam,dual_fighter;
+    unsigned player,two_player;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 
@@ -23,6 +24,7 @@ void galaga_set_input(unsigned keys);
 void galaga_set_saved_best(unsigned score);
 unsigned galaga_get_frame(void);
 unsigned galaga_get_stage(void);
+unsigned galaga_get_two_player(void);
 unsigned galaga_get_player_x(void);
 unsigned galaga_get_shots(void);
 void galaga_sound_write(unsigned reg, uint8_t value);

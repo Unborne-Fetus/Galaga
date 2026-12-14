@@ -17,7 +17,7 @@ def main():
     instructions=('GALAGA remaster preview\n\n'
         f'Extract the ZIP and run {exe.name}. No external ROM, Unity or Steam installation is needed.\n'
         'Linux packages require SDL2 (Debian/Ubuntu: libsdl2-2.0-0) and glibc 2.39 or newer.\n\n'
-        'Enter: start / Left or Right (A or D): move / Space or J: fire\n'
+        'Enter: 1 player / 2: alternating 2 players / Left or Right (A or D): move / Space or J: fire\n'
         'X: hold for autofire / 5: insert a credit / M: mute / F11: fullscreen\n'
         'Esc or P: pause / Up, Down and Enter: select menu items\n'
         'Tab: overhead or cockpit / F2: original pixels or voxels / F3: audio style\n'

@@ -109,5 +109,7 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
 - Recover the special-squad selection and flight tokens (flash, split, return)
   using the original stage parameters and ROM tables. Regression play reaches
   Stage 4 and sees both transient clones join the leader.
+- Local alternating two-player turns preserve each player's own formation,
+  task state and spare fighters. Both players share upright cabinet controls.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

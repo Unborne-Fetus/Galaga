@@ -39,6 +39,7 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | Left / Right or A / D | Move |
 | Space or J | Fire |
 | X | Hold for autofire |
+| 2 | Start an alternating two-player game |
 | 5 | Insert a credit |
 | Esc or P | Open or close the pause menu |
 | M | Mute / unmute |
@@ -83,6 +84,14 @@ surface strips are cached to reduce geometry work. Projectiles leave short
 trails built from their actual positions. Original pixels are unchanged.
 The camera button mirrors Tab for touch devices. The cockpit radar marks actual
 enemy contacts by family and excludes debris and shots.
+
+## Local two-player arcade
+
+Press **2** or the controller's north face button on the title screen, or use
+**2 Players** in the browser. Two players take turns with the same controls.
+Each resumes their own score, spare fighters, and remaining formation;
+the cockpit trim turns amber for Player 2. This is local alternating play,
+not simultaneous flight or online multiplayer.
 
 ## Fighter capture and rescue
 
