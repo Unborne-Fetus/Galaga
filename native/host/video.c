@@ -38,6 +38,20 @@ static unsigned pen(const uint8_t *bytes,unsigned code,unsigned x,unsigned y,int
     unsigned address=(code*(sprite?64:16)+offset)*8+(bx&3);
     return (bit(bytes,address)<<1)|bit(bytes,address+4);
 }
+uint8_t galaga_glyph_row(char letter,unsigned y) {
+    unsigned code;
+    if(y>=8) return 0;
+    if(letter>='A' && letter<='Z') code=(unsigned)(letter-'A')+10;
+    else if(letter>='0' && letter<='9') code=(unsigned)(letter-'0');
+    else if(letter=='.') code=0x2a;
+    else if(letter=='!') code=0x2c;
+    else if(letter=='%') code=0x29;
+    else return 0;
+    uint8_t row=0;
+    for(unsigned x=0;x<8;++x)
+        row|=(uint8_t)((pen(galaga_characters,code,x,y,0)!=0)<<(7-x));
+    return row;
+}
 static void draw_tile(uint32_t *pixels,int width,int height,unsigned code,unsigned color,int sx,int sy,int sprite,int flipx,int flipy) {
     unsigned n=sprite?16:8;
     const uint8_t *data=sprite?galaga_sprites:galaga_characters;

@@ -4,7 +4,7 @@
 #include <string.h>
 
 static GalagaVoxel *scene;
-static unsigned trail,seen, profiles;
+static unsigned trail,seen, profiles,cockpit_bolts;
 static int errors;
 static const char *capture;
 static void check(int value,const char *message) {
@@ -98,11 +98,16 @@ static int during_game(const GalagaFrame *f,void *unused) {
             seen|=16;
         }
     }
-    if((seen&16) && profiles!=7 && f->number%14==0) {
+    if((seen&16) && (profiles!=7 || cockpit_bolts!=3) && f->number%14==0) {
         const uint32_t *pixels;
-        if(galaga_voxel_render(scene,f,1,672,288,&pixels)) profiles|=galaga_voxel_stats(scene).enemy_profiles;
+        if(galaga_voxel_render(scene,f,1,672,288,&pixels)) {
+            const GalagaVoxelStats stats=galaga_voxel_stats(scene);
+            profiles|=stats.enemy_profiles;
+            if(stats.cockpit_enemy_bolts) cockpit_bolts|=1;
+            if(stats.cockpit_player_bolts) cockpit_bolts|=2;
+        }
     }
-    return (seen!=255 || profiles!=7 || f->number<1200) && f->number<5000;
+    return (seen!=255 || profiles!=7 || cockpit_bolts!=3 || f->number<1200) && f->number<5000;
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
@@ -119,6 +124,7 @@ int main(int argc,char **argv) {
     check((seen&32)!=0,"moving player fighter banks");
     check((seen&64)!=0,"turning enemy fighters bank");
     check((seen&128)!=0,"blast debris remains visible past the old expiry");
+    check(cockpit_bolts==3,"both firing directions visibly use three-dimensional cockpit bolts");
     check(profiles==7,"three distinct cockpit profiles observed during live combat");
     if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");
     return errors?1:0;

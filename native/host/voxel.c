@@ -534,6 +534,42 @@ static void beam_voxel(int x,int y,uint32_t color,void *user) {
     box(v,(float)x,(float)y,0.f,1.f,1.f,1.f,color,ALL);
     ++v->stats.beam_pixels;
 }
+/* The cockpit faces into the firing lane. Draw the visible shot as a
+   faceted 3D bolt pointing along that lane, not a vertical copy of the
+   overhead tile. Use the tile's lit bounds to keep its position and pairing. */
+static int cockpit_bolts(GalagaVoxel *v,const uint32_t *p,int x,int y,int w,int h,int enemy) {
+    int shown=0;
+    for(int start=0;start<w;start+=16) {
+        int lo=16,hi=-1,top=h,bottom=-1;
+        for(int row=0;row<h;++row) for(int col=0;col<16;++col) if(p[row*w+start+col]) {
+            if(col<lo) lo=col;
+            if(col>hi) hi=col;
+            if(row<top) top=row;
+            if(row>bottom) bottom=row;
+        }
+        if(hi<lo) continue;
+        const float px=x+start+(lo+hi+1)*.5f,py=y+(top+bottom+1)*.5f;
+        const float pz=lane_height(py);
+        const float radius=enemy?1.55f:1.1f, height=enemy?1.32f:.98f;
+        const float direction=enemy?1.f:-1.f;
+        const Vec nose={px,py+direction*3.2f,pz},rear={px,py-direction*2.8f,pz};
+        const Vec rim[4]={{px-radius,py,pz},{px,py,pz+height},
+                         {px+radius,py,pz},{px,py,pz-height}};
+        const uint32_t hot=enemy?0xffffc77c:0xffd7faff;
+        const uint32_t cold=enemy?0xffef5334:0xff479fff;
+        v->view=COCKPIT;
+        for(unsigned i=0;i<4;++i) {
+            Vec a=rim[i],b=rim[(i+1)%4];
+            const Point j=project(v,a),k=project(v,b),n=project(v,nose),r=project(v,rear);
+            const unsigned shade=i<2?255u:173u;
+            const uint32_t face=tint(hot,shade),back=tint(cold,shade);
+            tri(v,j,k,n,face);tri(v,k,j,n,face);
+            tri(v,k,j,r,back);tri(v,j,k,r,back);
+        }
+        ++shown;
+    }
+    return shown;
+}
 static void render_streaks(GalagaVoxel *v,int pilot) {
     const Motion still={0};
     set_pose(v,&still,0,0);
@@ -635,6 +671,13 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
             if(i==0x64 || i==0x66) ++v->stats.player_shot_pixels;
         }
         ++v->stats.actors;
+        if(pilot && i>=0x64 && i<=0x76) {
+            const int enemy=i>=0x68;
+            const unsigned shown=(unsigned)cockpit_bolts(v,sprite,x,y,sw,sh,enemy);
+            if(enemy) v->stats.cockpit_enemy_bolts+=shown;
+            else v->stats.cockpit_player_bolts+=shown;
+            continue;
+        }
         const Motion still={0};
         const Motion *m=(f->ship_mask&(UINT64_C(1)<<(i/2)))?&v->motion[i/2]:&still;
         if(fabsf(m->bank)>.06f || fabsf(m->pitch)>.06f) {

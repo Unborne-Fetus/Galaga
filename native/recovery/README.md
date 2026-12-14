@@ -110,8 +110,8 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   using the original stage parameters and ROM tables. Regression play reaches
   Stage 4 and sees both transient clones join the leader.
 - Local alternating two-player turns preserve each player's own formation,
-  Captured fighters now stay with their owner across turns and can be rescued
-  when that player returns. Being captured does not itself switch players.
   task state and spare fighters. Both players share upright cabinet controls.
+  A captured fighter stays with its owner and can be rescued after a turn
+  change. Being captured does not itself switch players.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

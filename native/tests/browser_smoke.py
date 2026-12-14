@@ -49,6 +49,16 @@ def main():
         page.wait_for_function('Module._galaga_get_view()===0',timeout=2000)
         page.keyboard.press('Escape')
         page.get_by_role('dialog',name='Paused').wait_for(state='visible')
+        assert page.evaluate('''async () => {
+            const faces=await document.fonts.load('16px "Galaga Cabinet"', 'PAUSED');
+            const card=document.querySelector('.pause-card');
+            const heading=document.querySelector('#pause-title');
+            return faces.length===1 && faces[0].status==='loaded' &&
+                getComputedStyle(card).fontFamily.includes('Galaga Cabinet') &&
+                getComputedStyle(heading).color==='rgb(255, 0, 0)' &&
+                document.activeElement.id==='resume';
+        }'''), 'Pause menu is missing the exact arcade font or initial focus'
+        page.screenshot(path=str(args.output/'pause-desktop.png'))
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
         page.wait_for_timeout(250)
@@ -105,6 +115,15 @@ def main():
         page.wait_for_function('Math.abs(canvas.width/canvas.height - 224/288) < 0.006')
         ratio=page.evaluate('canvas.getBoundingClientRect().width/canvas.getBoundingClientRect().height')
         assert abs(ratio-224/288)<0.002,f'Incorrect mobile aspect: {ratio}'
+        page.keyboard.press('Escape')
+        page.get_by_role('dialog',name='Paused').wait_for(state='visible')
+        assert page.locator('.pause-card').evaluate(
+            '(card)=>card.scrollWidth<=card.clientWidth'), 'Phone pause menu overflows horizontally'
+        assert page.locator('#resume').evaluate(
+            '(button)=>button.getBoundingClientRect().height>=44'), 'Pause row has a small touch target'
+        page.screenshot(path=str(args.output/'pause-mobile.png'))
+        page.locator('#resume').click()
+        page.get_by_role('dialog',name='Paused').wait_for(state='hidden')
         before_touch=page.evaluate('Module._galaga_get_player_x()')
         left_button=page.locator('[data-key="1"]')
         left_button.scroll_into_view_if_needed()

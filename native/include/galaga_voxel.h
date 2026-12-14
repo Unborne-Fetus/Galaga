@@ -7,6 +7,7 @@ enum GalagaView { GALAGA_VIEW_VOXEL, GALAGA_VIEW_COCKPIT, GALAGA_VIEW_ORIGINAL }
 typedef struct GalagaVoxelStats {
     unsigned actors, player_shot_pixels, enemy_shot_pixels, hud_pixels, particles, banked_player, banked_enemies, front_hulls, lingering_particles, enemy_profiles;
     unsigned radar_contacts, beam_pixels, trail_segments, special_hulls;
+    unsigned cockpit_enemy_bolts,cockpit_player_bolts;
     float particle_min_z, particle_max_z;
 } GalagaVoxelStats;
 
