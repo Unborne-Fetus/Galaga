@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Release downloads, controls, and project information for the unofficial Galaga native reconstruction.">
-<title>Galaga Native | Releases and Controls</title>
+<meta name="description" content="Play Galaga Native in your browser, view the controls, and download the unofficial arcade reconstruction.">
+<title>Galaga Native | Play, Releases and Controls</title>
 <style>
 :root{color-scheme:dark;--bg:#080c18;--ink:#f0f4ff;--muted:#b8c7e3;--red:#ff6d79;--cyan:#95e7ff;--line:#293954;--panel:#101a2c}
 *{box-sizing:border-box}
@@ -21,6 +21,8 @@ header a{text-decoration:none}
 h1{font-size:clamp(3rem,10vw,6.4rem);line-height:.92;letter-spacing:-.06em;margin:.8rem 0 1.35rem;text-shadow:0 4px #1d3650}
 h1 span{color:var(--red)}
 .summary{max-width:42ch;font-size:clamp(1.07rem,2vw,1.3rem);color:var(--muted);margin:0 0 1.4rem}
+.play{display:inline-block;background:var(--red);color:var(--bg);padding:.75rem 1.15rem;border-radius:7px;text-decoration:none;font-weight:850;line-height:1.55;margin-right:.8rem}
+.play:hover{background:#ffacb1}
 .badge{font-size:.82rem;padding:.25rem .6rem;border:1px solid var(--line);border-radius:4px}
 section{padding:1.5rem 0}
 h2{font-size:1.48rem;margin:0 0 .85rem}
@@ -45,16 +47,17 @@ footer{border-top:1px solid var(--line);margin-top:2rem;padding:1.3rem 0 2.1rem;
 <p class="eyebrow">Unofficial arcade reconstruction</p>
 <h1>Galaga <span>Native</span></h1>
 <p class="summary">Play the arcade waves from above, or switch to the 3D cockpit mid-round. Both views use the same game and score.</p>
-<span class="badge mono">RELEASES &amp; GAME GUIDE</span>
+<a class="play" href="play/">Play in your browser</a> <span class="badge mono">0.5.15 PREVIEW</span>
+<p class="detail">No download required. Includes touch controls.</p>
 </div></div>
 <div class="wrap">
 <section aria-labelledby="downloads">
 <h2 id="downloads">Download a preview</h2>
-<p class="detail">Verified release: <strong>0.5.15</strong>. This project page does not host a playable game.</p>
+<p class="detail">Verified release: <strong>0.5.15</strong>. The browser version is also available above.</p>
 <div class="grid">
 <a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Windows.zip"><strong>Windows ↓</strong><span>Extract the ZIP and run galaga.exe.</span></a>
 <a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Linux.zip"><strong>Linux ↓</strong><span>Extract the ZIP, then run galaga with SDL2 installed.</span></a>
-<a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Web.zip"><strong>Web package ↓</strong><span>ZIP for self-hosting. It does not play on this page.</span></a>
+<a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Web.zip"><strong>Web package ↓</strong><span>ZIP to host the browser build yourself.</span></a>
 </div>
 <p><a href="https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v0.5.15">Release notes</a> · <a href="https://github.com/Unborne-Fetus/Galaga/releases">All releases</a> · <a href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/SHA256SUMS.txt">Download checksums</a></p>
 </section>
@@ -71,6 +74,6 @@ footer{border-top:1px solid var(--line);margin-top:2rem;padding:1.3rem 0 2.1rem;
 </section>
 </div>
 </main>
-<footer class="wrap">Independent fan project, not affiliated with Bandai Namco. This page hosts release links and documentation, not game files.</footer>
+<footer class="wrap">Independent fan project, not affiliated with Bandai Namco. <a href="play/NOTICES.md">Build notices</a>.</footer>
 </body>
 </html>
