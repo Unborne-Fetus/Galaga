@@ -18,6 +18,7 @@ typedef struct GalagaFrame {
     unsigned player,two_player;
     unsigned star_phase;
     unsigned initials_entry,board_revision;
+    uint64_t formation_idle_mask;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 

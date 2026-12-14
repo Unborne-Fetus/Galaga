@@ -185,10 +185,11 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,score_from_tiles(0x3ed),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase,initials_entry,board_revision};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,score_from_tiles(0x3ed),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase,initials_entry,board_revision,0};
     capture_frame(&frame.capture_stage,&frame.capture_boss,&frame.capture_beam);
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;
+        if(i<0x60 && state==STAND_BY && sprite_pos[i]) frame.formation_idle_mask|=UINT64_C(1)<<(i/2);
         if(state==EXPLODING || (state==ROGUE_FGHTR && sprite_code[i]>=0x20 && sprite_code[i]<=0x2c && (sprite_ctrl[i]&12)==12))
             frame.blast_mask|=UINT64_C(1)<<(i/2);
         else if(i<=SPR_IDX_SHIP && sprite_pos[i] && (i>=0x60 || state==STAND_BY ||
