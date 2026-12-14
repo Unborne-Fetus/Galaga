@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -34,9 +34,12 @@ jobs:
       - name: Package Windows player
         if: runner.os == 'Windows'
         run: python native/tools/package_release.py build/native/galaga.exe build/packages/Galaga-Native-Windows.zip
-      - name: Package Linux player
+      - name: Verify the Linux runtime baseline and package
         if: runner.os == 'Linux'
-        run: python native/tools/package_release.py build/native/galaga build/packages/Galaga-Native-Linux.zip
+        run: |
+          python native/tools/check_linux_abi.py build/native/galaga
+          build/native/galaga --help
+          python native/tools/package_release.py build/native/galaga build/packages/Galaga-Native-Linux.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Galaga-Native-${{ runner.os }}
