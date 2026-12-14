@@ -1309,6 +1309,12 @@ void f_1EA4(void)
             mrw_sprite.posn[SPR_IDX_BOMB0 + hl * 2].b1 = tmp16.pair.b0;
             mrw_sprite.ctrl[SPR_IDX_BOMB0 + hl * 2].b1 |= tmp16.pair.b1 & 0x01;
         }
+        // The original fixed-size shot pool never reclaimed a shot at X=0:
+        // invisible shots missed movement and could occupy all eight slots.
+        // Retire only invisible active bombs, including shots just wrapped to X=0.
+        const uint8 slot = SPR_IDX_BOMB0 + hl * 2;
+        if (sprt_mctl_objs[slot].state == BOMB && mrw_sprite.posn[slot].b0 == 0)
+            sprt_mctl_objs[slot].state = INACTIVE;
         hl += 1;
         ixl -= 1; // dec  ixl
     }
