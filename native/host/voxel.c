@@ -507,26 +507,26 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     if(has_ship) {
         const int fire=frame->number<v->flash;
         const float kick=fire?2.0f:0.f;
-        // A chunky armored base and a long single tube read as a tank-
-        // style cannon from above. Keep the base anchored just above the radar.
-        panel_quad(v,(Vec){90.55f,273.f,2.f},(Vec){96.4f,250.25f,2.f},
-                     (Vec){127.6f,250.25f,2.f},(Vec){133.45f,273.f,2.f},0xff9aabc8);
-        panel_quad(v,(Vec){96.4f,267.75f,4.f},(Vec){100.3f,248.5f,4.f},
-                     (Vec){123.7f,248.5f,4.f},(Vec){127.6f,267.75f,4.f},0xffeeeeff);
-        box(v,94.45f,260.75f,3.2f,7.41f,7.f,1.375f,0xffb92035,ALL);
-        box(v,122.14f,260.75f,3.2f,7.41f,7.f,1.375f,0xffb92035,ALL);
-        box(v,102.25f,239.75f+kick,4.75f,19.5f,17.5f,2.75f,0xffc0cbe6,ALL);
-        box(v,104.4f,243.f+kick,4.95f,15.2f,3.85f,.45f,0xfff53240,ALL);
-        // Ivory facets flank a shadowed center with a red nose collar.
-        panel_quad(v,(Vec){103.81f,245.f+kick,4.25f},(Vec){106.93f,205.625f+kick,4.25f},
-                     (Vec){117.07f,205.625f+kick,4.25f},(Vec){120.19f,245.f+kick,4.25f},0xff8597b7);
-        panel_quad(v,(Vec){106.735f,244.475f+kick,4.6f},(Vec){108.49f,205.625f+kick,4.6f},
-                     (Vec){115.51f,205.625f+kick,4.6f},(Vec){117.265f,244.475f+kick,4.6f},0xfff4f4ff);
-        box(v,109.4f,212.f+kick,4.9f,5.2f,22.f,.35f,0xffdb223d,ALL);
-        box(v,105.37f,201.25f+kick,5.1f,13.26f,8.225f,2.5f,0xffc7d3ec,ALL);
-        box(v,106.25f,205.45f+kick,5.45f,11.5f,3.25f,.45f,0xffff303a,ALL);
-        box(v,108.8f,201.5f+kick,5.55f,6.4f,3.3f,.55f,fire?0xffffe8bd:0xff1b2537,ALL);
-        if(fire) box(v,110.05f,197.75f+kick,5.55f,3.9f,3.5f,1.25f,0xfffff4d4,ALL);
+        // Low-profile fairing: a broad white plate and flush red inlays.
+        // Keep the barrel and its small front face below the open canopy.
+        panel_quad(v,(Vec){86.f,273.f,2.5f},(Vec){97.f,247.f,2.5f},
+                     (Vec){127.f,247.f,2.5f},(Vec){138.f,273.f,2.5f},0xff8998b5);
+        panel_quad(v,(Vec){89.f,270.f,2.75f},(Vec){99.f,248.f,2.75f},
+                     (Vec){125.f,248.f,2.75f},(Vec){135.f,270.f,2.75f},0xffeeeefd);
+        panel_quad(v,(Vec){91.f,268.f,2.85f},(Vec){96.8f,255.4f,2.85f},
+                     (Vec){100.f,255.4f,2.85f},(Vec){95.f,268.f,2.85f},0xffe5223a);
+        panel_quad(v,(Vec){129.f,268.f,2.85f},(Vec){124.f,255.4f,2.85f},
+                     (Vec){127.2f,255.4f,2.85f},(Vec){133.f,268.f,2.85f},0xffe5223a);
+        panel_quad(v,(Vec){100.f,254.f+kick,3.f},(Vec){103.f,214.f+kick,3.f},
+                     (Vec){121.f,214.f+kick,3.f},(Vec){124.f,254.f+kick,3.f},0xffa7b5ce);
+        panel_quad(v,(Vec){102.7f,253.2f+kick,3.15f},(Vec){105.3f,215.f+kick,3.15f},
+                     (Vec){118.7f,215.f+kick,3.15f},(Vec){121.3f,253.2f+kick,3.15f},0xfff4f4ff);
+        panel_quad(v,(Vec){108.7f,240.f+kick,3.28f},(Vec){109.7f,219.f+kick,3.28f},
+                     (Vec){114.3f,219.f+kick,3.28f},(Vec){115.3f,240.f+kick,3.28f},0xffdf243b);
+        box(v,102.5f,210.f+kick,3.4f,19.f,6.f,.65f,0xffd9e2f8,ALL);
+        box(v,104.f,214.3f+kick,3.5f,16.f,1.5f,.22f,0xffff303c,ALL);
+        box(v,107.5f,210.1f+kick,3.55f,9.f,2.1f,.25f,fire?0xffffe8bd:0xff192238,ALL);
+        if(fire) box(v,109.f,206.8f+kick,3.6f,6.f,3.3f,.6f,0xfffff4d4,ALL);
         ++v->stats.cockpit_mounts;
     }
     // Compact center radar with no opaque fascia beside it.
@@ -775,24 +775,6 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     }
     v->view=pilot?COCKPIT:ARCADE;
     render_particles(v,f->number);
-    if(pilot) {
-        // The second ship fires on its own arcade lane, not at the first
-        // ship's reticle. Recenter the brackets without moving any shots.
-        v->view=COCKPIT_ACTOR;
-        v->actor_y=132.f;v->actor_z=lane_height(v->actor_y);
-        const Motion still={0};set_pose(v,&still,v->aim,v->actor_y);
-        const unsigned active_fighter=ship>=16 && ship<=238 &&
-            !(f->blast_mask&(UINT64_C(1)<<(0x62/2))) &&
-            f->capture_stage!=CAP_PULL;
-        if(active_fighter) for(unsigned lane=0;lane<=f->dual_fighter;++lane) {
-            const float center=v->aim+lane*15.f;
-            for(int side=-1;side<=1;side+=2) {
-                float x=center+side*6.f;
-                for(int j=0;j<3;++j) box(v,x,131.f+j,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
-                box(v,x-side,132.f,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
-            }
-        }
-    }
     // The cabinet's text and life icons stay readable in both modes.
     if(pilot) {
         memset(v->depth,0,n*sizeof(*v->depth));
