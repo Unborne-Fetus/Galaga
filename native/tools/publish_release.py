@@ -47,12 +47,22 @@ def validate(data,kind):
 
 def main():
     repo=os.environ['GITHUB_REPOSITORY']
-    run_id=os.environ['NATIVE_SOURCE_RUN_ID'];tag=os.environ['NATIVE_RELEASE_TAG']
+    expected_source=None
+    if os.environ.get('GITHUB_EVENT_NAME')=='push':
+        request=json.loads(Path('.github/native-release.json').read_text(encoding='utf-8'))
+        run_id=request['run_id'];tag=request['tag'];expected_source=request['source_sha']
+        if not re.fullmatch(r'[a-f0-9]{40}',expected_source) or not re.fullmatch(r'native-v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)',tag):
+            raise ValueError('Invalid automated release source or tag')
+    else:
+        run_id=os.environ['NATIVE_SOURCE_RUN_ID'];tag=os.environ['NATIVE_RELEASE_TAG']
     if not run_id.isdecimal() or not re.fullmatch(r'native-v[A-Za-z0-9._-]+',tag): raise ValueError('Invalid build ID or native release tag')
     prefix=f'repos/{repo}';run=api(f'{prefix}/actions/runs/{run_id}')
     if run['conclusion']!='success' or run['head_branch']!='main' or run['name']!='Build native Galaga':
         raise ValueError('Publish only a successful native Galaga build from main')
-    source=run['head_sha'];artifacts=api(f'{prefix}/actions/runs/{run_id}/artifacts')['artifacts']
+    source=run['head_sha']
+    if expected_source is not None and (source!=expected_source or run.get('head_repository',{}).get('full_name')!=repo or run.get('event')!='push'):
+        raise ValueError('Automated publishing requires the requested main-branch push build')
+    artifacts=api(f'{prefix}/actions/runs/{run_id}/artifacts')['artifacts']
     output=Path('build/release');output.mkdir(parents=True,exist_ok=True)
     files=[];checksums=[]
     for kind in ('Windows','Linux','Web'):
@@ -64,6 +74,11 @@ def main():
             if archive.namelist()!=[filename]: raise ValueError(f'Unexpected {kind} artifact layout')
             data=archive.read(filename)
         validate(data,kind)
+        if expected_source is not None and kind=='Web':
+            with zipfile.ZipFile(io.BytesIO(data)) as package:
+                version=json.loads(package.read('galaga-build.json'))['version']
+            if tag!='native-v'+version:
+                raise ValueError('The release tag does not match the packaged version')
         path=output/filename;path.write_bytes(data);files.append(str(path))
         checksums.append(hashlib.sha256(data).hexdigest()+'  '+filename)
     checksum_file=output/'SHA256SUMS.txt';checksum_file.write_text('\n'.join(checksums)+'\n');files.append(str(checksum_file))
@@ -95,7 +110,7 @@ def main():
         if not release['isDraft'] or release['targetCommitish']!=source: raise ValueError('Use a new tag instead of overwriting a published build')
         gh('release','edit',tag,'--repo',repo,'--notes-file',str(notes))
     else:
-        gh('release','create',tag,'--repo',repo,'--target',source,'--title','Native C desktop and browser alpha',
+        gh('release','create',tag,'--repo',repo,'--target',source,'--title',f'Galaga {tag.removeprefix("native-v")} preview',
             '--notes-file',str(notes),'--draft','--prerelease')
     gh('release','upload',tag,*files,'--repo',repo,'--clobber')
     gh('release','edit',tag,'--repo',repo,'--draft=false','--prerelease')
