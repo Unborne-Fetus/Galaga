@@ -681,7 +681,12 @@ int main(int argc,char **argv) {
     announce_audio();
     EM_ASM({if(Module.galagaShowMute)Module.galagaShowMute(!!$0);},muted);
 #else
-    if(!smoke) find_controller();
+    if(!smoke) {
+        find_controller();
+#ifdef _WIN32
+        galaga_update_start();
+#endif
+    }
 #endif
     galaga_run(tick,0);
     save_profile();

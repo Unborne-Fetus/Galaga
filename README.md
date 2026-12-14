@@ -57,10 +57,16 @@ south button to fire, west button for autofire, Start to start/pause, and Back
 to change cameras. On desktop, the D-pad and south button navigate the pause
 menu. Controller disconnect during a round pauses the game. High score, camera
 and audio settings are remembered locally; they are not shared between devices.
-**Check for Updates** checks public GitHub Releases in the background. It does
-not look for private previews. On desktop, extract the full ZIP to update.
-On a deployed Web build, reload to check the current build and fetch its matching
-JavaScript and WebAssembly, without manually clearing the browser cache.
+On Windows, Galaga checks for new builds in the background. Open the pause
+menu, choose **Download Update**, and choose **Restart to Update** when it is
+ready. The game verifies the download before replacing the executable; settings
+and local scores are stored separately. Extract the game to a writable folder
+before using the updater. Existing builds older than 0.5.13 need one manual ZIP
+installation to get the new updater.
+
+On Linux, the pause menu opens the ZIP download directly. On web, check for a
+new version and restart the tab when the hosting site has a newer build. If a
+self-hosted copy has not been updated yet, the menu links directly to the new ZIP.
 
 ## Voxel remaster
 

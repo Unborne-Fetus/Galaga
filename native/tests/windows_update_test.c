@@ -2,7 +2,10 @@
 // checksum-verified executable beside this test without replacing any files.
 #include "galaga_updates.h"
 #include <stdio.h>
-int main(void) {
+#include <wchar.h>
+int galaga_windows_test_replace(const wchar_t *fixture);
+int wmain(int argc,wchar_t **argv) {
+    if(argc==2)return galaga_windows_test_replace(argv[1])?0:1;
     if(galaga_windows_stage("native-vbad")) {
         galaga_windows_discard();
         fputs("Invalid update tag accepted\n",stderr);

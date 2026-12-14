@@ -36,13 +36,17 @@ static HANDLE launch(const wchar_t *mode,const char *tag) {
     return process.hProcess;
 }
 
-int galaga_windows_stage(const char *tag) {
+static int create_stage(void) {
     DWORD n=GetModuleFileNameW(NULL,target,MAX_PATH);
     if(!n||n>=MAX_PATH)return 0;
     wchar_t dir[MAX_PATH];wcscpy(dir,target);
     wchar_t *sep=wcsrchr(dir,L'\\');if(!sep)return 0;
     sep[1]=L'\0';
-    if(!GetTempFileNameW(dir,L"gup",0,staged))return 0;
+    return GetTempFileNameW(dir,L"gup",0,staged)!=0;
+}
+
+int galaga_windows_stage(const char *tag) {
+    if(!create_stage())return 0;
     HANDLE process=launch(L"download",tag);
     DWORD result=1;
     if(process) {
@@ -61,3 +65,13 @@ int galaga_windows_apply(void) {
 void galaga_windows_discard(void) {
     if(staged[0])DeleteFileW(staged);
 }
+
+#ifdef GALAGA_UPDATE_TEST
+// Only linked into the test runner; the shipped game cannot inject an update.
+int galaga_windows_test_replace(const wchar_t *fixture) {
+    if(!create_stage())return 0;
+    if(CopyFileW(fixture,staged,FALSE) && galaga_windows_apply())return 1;
+    galaga_windows_discard();
+    return 0;
+}
+#endif
