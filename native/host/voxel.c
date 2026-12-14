@@ -483,76 +483,45 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int player_two=frame->two_player && frame->player;
     const uint32_t trim=player_two?0xffb58059:0xff78a8a5;
     const uint32_t spar_tint=player_two?0xff69513d:0xff405d75;
-    // A shallow instrument coaming and continuous canopy rails leave the
-    // center pane open. Side controls stay outside the classic flight lane
-    // at widescreen aspect ratios; only the narrow kick panels frame 4:5.
+    // Quiet perimeter: a narrow canopy strut and a shallow sill. Keep all
+    // active instrumentation together under the pilot's sightline.
     for(int side=0;side<2;++side) {
-        float sign=side?1.f:-1.f;
-        float outer=112.f+sign*(edge_x-2.f);
-        float horn=112.f+sign*edge_x*.92f;
-        float shoulder=112.f+sign*edge_x*.77f;
-        float sill=112.f+sign*edge_x*.62f;
-        float rail_shoulder=112.f+sign*edge_x*.91f;
-        float lower=112.f+sign*edge_x*.67f;
-        panel_quad(v,(Vec){112.f+sign*48.f,269.f,.5f},(Vec){outer,225.f,.5f},
-                     (Vec){outer,292.f,.5f},(Vec){112.f+sign*48.f,292.f,.5f},0xff152333);
-        panel_quad(v,(Vec){112.f+sign*45.f,284.f,.65f},(Vec){outer,275.f,.65f},
-                     (Vec){outer,293.f,.65f},(Vec){112.f+sign*45.f,293.f,.65f},0xff111d2d);
-        panel_quad(v,(Vec){112.f+sign*46.f,277.f,2.f},(Vec){sill,259.f,2.f},
-                     (Vec){outer,245.f,2.f},(Vec){outer,284.f,2.f},0xff253648);
-        panel_quad(v,(Vec){sill,260.f,2.1f},(Vec){outer,251.f,2.1f},
-                     (Vec){outer,282.f,2.1f},(Vec){sill,278.f,2.1f},0xff1b2a3c);
-        spar(v,112.f+sign*44.f,270.f,sill,250.f,1.3f,0xff354b61);
-        spar(v,sill,250.f,outer,224.f,1.45f,0xff465f74);
-        spar(v,sill,249.f,outer,222.6f,.27f,trim);
-        spar(v,lower,257.f,outer,239.f,1.f,0xff111f31);
-        spar(v,lower,277.f,outer,269.f,.63f,0xff455b71);
-
-        // Structural frame: dark strut, brushed inner bevel and inset fasteners.
-        // The upper rim hugs the actual window edge, not the enemy formation.
-        spar(v,outer,226.f,horn,152.f,4.8f,0xff172637);
-        spar(v,horn,152.f,rail_shoulder,63.f,3.8f,0xff203344);
-        spar(v,rail_shoulder,63.f,shoulder,19.f,3.6f,0xff203344);
-        spar(v,shoulder,19.f,112.f+sign*edge_x*.48f,-4.f,3.f,0xff263c50);
-        spar(v,outer-sign*2.5f,224.f,horn-sign*2.5f,151.f,.95f,0xff526c82);
-        spar(v,horn-sign*1.9f,150.f,rail_shoulder-sign*1.9f,64.f,.75f,0xff496578);
-        spar(v,rail_shoulder-sign*1.8f,64.f,shoulder-sign*1.8f,20.f,.68f,0xff5b7888);
-        spar(v,shoulder-sign*2.f,20.f,112.f+sign*edge_x*.48f,-2.f,.5f,spar_tint);
-        for(int i=0;i<4;++i) {
-            float t=(i+1)/5.f, rx=outer+(horn-outer)*t;
-            box(v,rx-1.1f,226.f-74.f*t,4.5f,2.2f,2.2f,.7f,0xff8294a2,ALL);
-        }
-
-        float console_x=side?112.f+edge_x*.57f:112.f-edge_x*.57f-31.f;
-        box(v,console_x,263.f,3.f,31.f,12.f,2.f,0xff496071,ALL);
-        box(v,console_x+1.f,264.f,4.f,29.f,9.f,1.f,0xff091721,ALL);
-        for(int j=0;j<10;++j) {
-            const int live=side?j<7:j<4;
-            box(v,console_x+2.6f+j*2.65f,266.f,5.f,1.55f,4.f,.5f,
-                live?(side?0xff71b7a6:0xff7ca9c7):0xff253644,ALL);
-        }
-        for(int i=0;i<4;++i) {
-            float px=console_x+2.f+i*7.f;
-            box(v,px,278.f,3.f,5.4f,2.5f,.75f,0xff0f1a26,ALL);
-            box(v,px+.6f,278.1f,3.8f,4.2f,.6f,.3f,i==0?0xffd39659:0xff597785,ALL);
-        }
-        for(int i=0;i<6;++i) {
-            float px=outer-sign*(5.f+i*2.8f);
-            box(v,px-1.1f,255.f,3.f,2.2f,10.f,.65f,0xff101c29,ALL);
-        }
+        const float sign=side?1.f:-1.f;
+        const float rim=112.f+sign*(edge_x-2.f);
+        const float hinge=112.f+sign*edge_x*.90f;
+        const float shoulder=112.f+sign*edge_x*.74f;
+        const float inner=112.f+sign*36.f;
+        panel_quad(v,(Vec){inner,285.f,.5f},(Vec){rim,262.f,.5f},
+                     (Vec){rim,291.f,.5f},(Vec){inner,291.f,.5f},0xff111b28);
+        spar(v,inner,285.f,rim,262.f,.72f,0xff34475b);
+        spar(v,rim,262.f,hinge,89.f,1.28f,0xff263747);
+        spar(v,hinge,89.f,shoulder,20.f,1.22f,0xff263747);
+        spar(v,shoulder,20.f,112.f+sign*edge_x*.49f,-3.f,.85f,0xff263747);
+        spar(v,inner+sign*1.f,284.3f,rim-sign*1.f,260.9f,.20f,trim);
     }
-    // Recessed center radar housing, separated from the open view by a
-    // thin coaming. No screen or opaque crossbar extends into the fire arc.
-    panel_quad(v,(Vec){61.f,287.f,2.f},(Vec){80.f,265.f,2.f},
-                 (Vec){144.f,265.f,2.f},(Vec){163.f,287.f,2.f},0xff223548);
-    box(v,76.f,284.f,2.f,72.f,6.f,2.f,0xff132033,ALL);
-    spar(v,81.f,265.f,143.f,265.f,.55f,0xff668297);
-    box(v,86.f,267.f,3.f,52.f,19.f,3.f,0xff42596b,ALL);
-    box(v,88.f,268.f,4.f,48.f,16.f,1.f,0xff071525,ALL);
+    // Single arcade plasma emitter centered under the ship. It is only a
+    // cockpit model: the original projectile positions and dual-ship rules
+    // never read this geometry.
+    const int has_ship=frame->positions[0x62] &&
+        !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
+    if(has_ship) {
+        const int fire=frame->number<v->flash;
+        const float kick=fire?1.2f:0.f;
+        panel_quad(v,(Vec){104.f,273.f,2.f},(Vec){109.f,241.f+kick,2.f},
+                     (Vec){115.f,241.f+kick,2.f},(Vec){120.f,273.f,2.f},0xff25394d);
+        box(v,109.f,245.f+kick,3.f,6.f,16.f,2.f,0xff3b5368,ALL);
+        box(v,108.f,242.f+kick,3.5f,8.f,5.f,2.f,0xff5a7185,ALL);
+        box(v,110.f,242.f+kick,4.f,4.f,3.f,.75f,fire?0xffaeefff:0xff102832,ALL);
+        box(v,110.3f,249.f+kick,3.35f,3.4f,5.f,.35f,0xff376f82,ALL);
+        if(fire) box(v,111.f,239.f+kick,4.f,2.f,2.f,1.f,0xffc6fbff,ALL);
+        ++v->stats.cockpit_mounts;
+    }
+    // Compact center radar with no opaque fascia beside it.
+    box(v,89.f,271.f,3.f,46.f,15.f,2.f,0xff34475b,ALL);
+    box(v,90.f,272.f,4.f,44.f,13.f,1.f,0xff091526,ALL);
     for(int i=0;i<5;++i)
-        box(v,91.f+i*10.f,270.f,4.2f,.32f,12.f,.4f,0xff28505e,ALL);
-    for(int i=0;i<3;++i)
-        box(v,91.f,270.f+i*5.f,4.25f,40.f,.36f,.4f,0xff28505e,ALL);
+        box(v,91.f+i*10.f,273.f,4.2f,.27f,9.f,.4f,0xff203c48,ALL);
+    box(v,91.f,277.f,4.25f,40.f,.3f,.4f,0xff203c48,ALL);
     /* Radar contacts use live ship slots, never explosions, bullets or stale tiles. */
     for(unsigned i=0;i<0x60;i+=2) {
         if(!(frame->ship_mask&(UINT64_C(1)<<(i/2)))) continue;
@@ -561,7 +530,7 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         if((frame->attributes[i+1]&2) || (unsigned)sx>=224 || (unsigned)sy>=288) continue;
         unsigned group=frame->sprites[i+1]&63;
         uint32_t ink=group<=1?0xfff0bf60:group==2?0xfff76361:group==3?0xff65c7fb:0xff8cabae;
-        float px=91.f+sx*(40.f/224),py=270.f+sy*(11.f/288);
+        float px=91.f+sx*(40.f/224),py=273.f+sy*(8.f/288);
         if(group<=1) {
             box(v,px-.4f,py,5.f,1.9f,.8f,.6f,ink,ALL);
             box(v,px+.16f,py-.5f,5.1f,.75f,1.8f,.6f,ink,ALL);
@@ -576,10 +545,6 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     }
     box(v,own-1.f,281.f,5.2f,2.f,.75f,.6f,0xffece8b7,ALL);
     box(v,own-.45f,280.2f,5.3f,.9f,1.8f,.6f,0xffece8b7,ALL);
-    if(frame->number<v->flash) {
-        box(v,85.f,278.f,6.f,2.f,2.f,1.f,0xffffb265,ALL);
-        box(v,138.f,278.f,6.f,2.f,2.f,1.f,0xffffb265,ALL);
-    }
     v->scale=old; v->cx=old_w; v->cy=old_y;
 }
 static void beam_voxel(int x,int y,uint32_t color,void *user) {
