@@ -2302,6 +2302,10 @@ static void mctl_posn_set(uint8 mpidx)
                     bc16.pair.b0 = mrw_sprite.posn[L].b1; // y<7:0>
                     b = bc16.word >> 1; // y<8:1>
 
+                    // Z80 l_0DB1 overwrites H only. L still contains the
+                    // low address of this bomb's second attribute byte.
+                    // Keep it: the fixed-point division can differ by a step.
+                    hl16.word = (uint16)(SPR_IDX_BOMB0 + hl * 2 + 1);
                     hl16.pair.b1 = mrw_sprite.posn[SPR_IDX_SHIP].b0 -
                                    mrw_sprite.posn[L].b0 ; // dX;
 
@@ -2324,7 +2328,7 @@ static void mctl_posn_set(uint8 mpidx)
                     }
 
                     // l_0DC1: determine x-rate of bomb ... dX/dY
-// off by 1 ... 6569/56=12d
+// Numerator is the exact H/L pair from the Z80 routine.
                     hl16.word = mctl_div_16_8(hl16.word, a16.pair.b0); // HL = HL / A
                     bc16.word = hl16.word;
                     hl16.word >>= 2;

@@ -9,9 +9,9 @@
 *{box-sizing:border-box}body{margin:0;background:#090b13;color:#e7eaf3;font:15px system-ui,sans-serif;text-align:center}main{margin:auto;padding:14px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1100px;margin:0 auto 10px}h1{font-size:22px;letter-spacing:.2em;margin:0;color:#ff414f}a{color:#a6b7d5}p{margin:10px 0;color:#b8c1d4;font-size:13px}#screen{position:relative;width:100%;height:max(160px,calc(100svh - 168px));margin:auto;line-height:0;background:black;box-shadow:0 0 0 1px #252c40,0 12px 60px #0008}canvas{display:block;width:100%!important;height:100%!important;image-rendering:pixelated;outline:none}button{font:inherit;color:#fff;background:#27324e;border:1px solid #536284;border-radius:6px;padding:10px 17px;touch-action:none;cursor:pointer}button:hover{background:#35466b}button:focus-visible,a:focus-visible{outline:3px solid #a0e5ff;outline-offset:3px}button:disabled{opacity:.6;cursor:wait}#boot{position:absolute;inset:0;display:grid;place-content:center;gap:18px;background:#090b13e8;line-height:1.5}#boot[hidden]{display:none}#boot p{max-width:230px}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:12px auto 0}kbd{font:inherit;color:#fff}footer{margin-top:10px;font-size:12px;color:#8895b0}@media(max-width:600px) and (orientation:portrait){#screen{width:min(100%,calc(max(160px,100svh - 184px)*7/9));height:auto;aspect-ratio:7/9}canvas{position:absolute;inset:0}}@media(max-height:550px){main{padding:6px}header{margin-bottom:5px}#screen{height:max(100px,calc(100svh - 130px))}nav{margin-top:6px}p{margin:6px 0}}
 /* Same cabinet glyphs as video.c; regenerate via native/tools/make_cabinet_font.py. */
 @font-face{font-family:"Galaga Cabinet";src:url(data:font/woff;base64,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) format("woff");font-style:normal;font-weight:400;font-display:swap}
-#pause{position:absolute;inset:0;display:grid;place-items:center;background:#0009;line-height:1.45;z-index:2}
+#pause{position:absolute;inset:0;display:grid;place-items:center;background:#000a;line-height:1.45;z-index:2}
 #pause[hidden]{display:none}
-.pause-card{--cabinet-font:16px;display:grid;gap:2px;width:min(94%,380px);max-height:96%;overflow:auto;padding:14px 12px;background:#000f;font:var(--cabinet-font)/1.45 "Galaga Cabinet",monospace;text-transform:uppercase;color:#dedeff}
+.pause-card{--cabinet-font:16px;display:grid;gap:2px;width:min(94%,380px);max-height:96%;overflow:auto;padding:14px 12px;background:transparent;font:var(--cabinet-font)/1.45 "Galaga Cabinet",monospace;text-transform:uppercase;color:#dedeff}
 .pause-card h2{color:#ff0000;font:inherit;font-size:2em;line-height:1;margin:0 0 7px;padding-bottom:10px;border-bottom:2px solid #ff0000}
 .pause-card button,.pause-card a{position:relative;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:0;font:inherit;text-transform:inherit;padding:9px 3px 9px 23px;min-height:38px;text-decoration:none}
 .pause-card :is(button,a):focus{color:#ffff00;background:transparent}
@@ -136,14 +136,6 @@ function paintPause3D(){
       }
       poly(shape,face);
     };
-    const shell=bevel(0,0,card.width,card.height,8);
-    slab(shell,15,'#101925',['#182536','#293a4d','#192638','#101925']);
-    const inner=bevel(2,2,card.width-4,card.height-4,7);
-    poly(inner,'#060b12');
-    const topEdge=[[8,2],[card.width-8,2],[card.width-10,4],[10,4]];
-    poly(topEdge,'#293a4d');
-    const lit='#212f47';
-    poly([[2,card.height-10],[4,card.height-12],[4,9],[2,9]],lit);
 
     function glyph(ch,x,y,p,ink){
       const rows=cabinetGlyphs[ch]||cabinetGlyphs['?'];
@@ -184,8 +176,6 @@ function paintPause3D(){
       if(title){
         slab(bevel(x+3,y+r.height-5,r.width-6,2,1),2,'#f93042',['#641529','#7d1925']);
       } else if(el===document.activeElement && !isStatus){
-        const block=bevel(x+1,y+2,r.width-3,r.height-5,4);
-        slab(block,3,'#121f31',['#22334a','#2c3f57','#192638']);
         const k=title?0:Math.min(padL-5,13),t=y+r.height/2-5;
         slab([[x+7,t],[x+7+k*.72,t+5],[x+7,t+10]],2,'#ffff00',['#a58c11','#6e5720']);
       }

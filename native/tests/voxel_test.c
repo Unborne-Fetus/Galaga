@@ -41,6 +41,24 @@ static int arcade_star_material(const StarColors *set,uint32_t p) {
     }
     return 0;
 }
+static void star_grid(int x,int y,uint32_t color,void *dst) {
+    ((uint32_t *)dst)[y*GALAGA_WIDTH+x]=color;
+}
+static void verify_classic_direction(void) {
+    const uint8_t registers[6]={0,0,0,0,0,1};
+    GalagaFrame f={0};f.stars=registers;f.number=100;
+    static uint32_t first[GALAGA_WIDTH*GALAGA_HEIGHT],second[GALAGA_WIDTH*GALAGA_HEIGHT];
+    galaga_star_pixels(&f,star_grid,first);
+    ++f.number;galaga_star_pixels(&f,star_grid,second);
+    unsigned visible=0,down=0;
+    for(int y=17;y<GALAGA_HEIGHT-16;++y) for(int x=0;x<GALAGA_WIDTH;++x) {
+        const int at=y*GALAGA_WIDTH+x;
+        if(!first[at]) continue;
+        ++visible;
+        down+=first[at]==second[at+GALAGA_WIDTH];
+    }
+    check(visible>=20 && down*10>visible*9,"overhead arcade stars scroll down the upright cabinet");
+}
 static int during_game(const GalagaFrame *f,void *unused) {
     (void)unused;
     galaga_set_input((f->number==180?GALAGA_START:0)|(f->number>250?GALAGA_AUTO_FIRE:0)|
@@ -123,6 +141,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
+    verify_classic_direction();
     scene=galaga_voxel_create();
     if(!scene) return 1;
     galaga_run(during_game,0);

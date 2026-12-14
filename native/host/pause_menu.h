@@ -45,14 +45,6 @@ static void pause_solid(PauseMesh *m,float x,float y,float w,float h,float dx,fl
     pause_face(m,x,b,r,b,r+dx,b+dy,x+dx,b+dy,bottom);
     pause_rect(m,x,y,w,h,front);
 }
-static void pause_bevel(PauseMesh *m,float x,float y,float w,float h,float bevel) {
-    const float r=x+w,b=y+h,i=x+bevel,j=y+bevel,k=r-bevel,l=b-bevel;
-    pause_face(m,x,y,r,y,k,j,i,j,0x293a4d);
-    pause_face(m,r,y,r,b,k,l,k,j,0x0f1927);
-    pause_face(m,r,b,x,b,i,l,k,l,0x0b1320);
-    pause_face(m,x,b,x,y,i,j,i,l,0x182536);
-    pause_rect(m,i,j,k-i,l-j,0x060b12);
-}
 typedef struct {
     unsigned front, right, bottom;
 } PauseInk;
@@ -104,15 +96,13 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
     int u=w/GALAGA_WIDTH<h/GALAGA_HEIGHT?w/GALAGA_WIDTH:h/GALAGA_HEIGHT;
     if(u<1) u=1;
     if(u>5) u=5;
-    const float x=(float)((w-(CARD_W+8)*u)/2),y=(float)((h-(CARD_H+7)*u)/2);
-    const float width=CARD_W*u,height=CARD_H*u;
+    const float x=(float)((w-CARD_W*u)/2),y=(float)((h-CARD_H*u)/2);
+    const float width=CARD_W*u;
     PauseMesh m;
     m.renderer=r;m.used=0;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(r,0,0,0,142);SDL_RenderFillRect(r,NULL);
+    SDL_SetRenderDrawColor(r,0,0,0,169);SDL_RenderFillRect(r,NULL);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
-    pause_solid(&m,x,y,width,height,8*u,7*u,0x060b12,0x192638,0x101925);
-    pause_bevel(&m,x,y,width,height,2*u);
     const PauseInk red={0xff0000,0x991a24,0x630e18};
     const PauseInk white={0xdedeff,0x686891,0x3d3f65};
     const PauseInk yellow={0xffff00,0x999312,0x5f5c13};
@@ -127,8 +117,6 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
         const float row=y+(37+i*13)*u;
         if(i==selection) {
             const uint8_t pointer[8]={128,192,224,240,224,192,128,0};
-            pause_solid(&m,x+8*u,row-2*u,width-19*u,11*u,1.5f*u,1.2f*u,0x121f31,0x273b57,0x0a1120);
-            pause_rect(&m,x+9*u,row-2*u,width-21*u,u,0x26374a);
             pause_bitmap(&m,pointer,x+12*u,row,u,1.15f*u,1.05f*u,yellow);
         }
         pause_text(&m,options[i],x+24*u,row,u,1.15f*u,1.05f*u,i==selection?yellow:white);

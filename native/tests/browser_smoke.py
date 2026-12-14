@@ -70,9 +70,9 @@ def main():
             const card=document.querySelector('.pause-card').getBoundingClientRect();
             const ratio=mesh.width/mesh.getBoundingClientRect().width;
             const color=mesh.getContext('2d').getImageData(
-                Math.floor((card.width+3)*ratio), Math.floor((card.height/2)*ratio), 1, 1).data;
-            return color[3]>=240 && color[2]>color[0];
-        }"""), 'Pause menu slab has no visible right-hand face'
+                Math.floor((card.width-4)*ratio), Math.floor((card.height/2)*ratio), 1, 1).data;
+            return color[3]===0;
+        }"""), 'Pause artwork draws a box behind the standalone lettering'
         page.screenshot(path=str(args.output/'pause-desktop.png'))
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')

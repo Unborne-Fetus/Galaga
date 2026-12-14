@@ -72,7 +72,10 @@ static void flat_star(int x,int y,uint32_t color,void *user) {
 void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user) {
     if(!initialized) initialize();
     if(!(f->stars[5]&1)) return;
-    unsigned phase=(unsigned)((22*256+f->number)%65535);
+    // The upright arcade's forward 05XX setting (X index 6) advances the
+    // LFSR by one fewer tick per frame, so on the rotated cabinet the stars
+    // drift toward the bottom. Setting 0 inverts that direction.
+    const unsigned phase=(22u*256u+65535u-(unsigned)(f->number%65535u))%65535u;
     for(unsigned i=0;i<star_count;++i) {
         Star s=stars[i]; unsigned sample=(s.phase+65535-phase)%65535;
         if(sample>=224*256 || (s.set!=(f->stars[3]&1) && s.set!=2+(f->stars[4]&1))) continue;
