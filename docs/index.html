@@ -252,7 +252,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     document.querySelector('#pause-view').textContent=label;
     document.querySelector('#camera').textContent=label;
   },
-  galagaPlaying(active){playing=active;document.querySelector('#start-two').hidden=active;},
+  galagaPlaying(active){playing=active;document.body.classList.toggle('game-running',active);document.querySelector('#start-two').hidden=active;},
   galagaShowScores(open){
     scoreVisible=open;
     closeScores.hidden=!open;
@@ -260,7 +260,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     if(open){pauseMenu.hidden=true;pauseMesh.hidden=true;closeScores.focus();}
   },
   galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';},
-  onRuntimeInitialized(){runtimeReady=true;canvas.dataset.ready='';canvas.focus();},
+  onRuntimeInitialized(){runtimeReady=true;canvas.dataset.ready='';bootCabinet();},
   onAbort(){runtimeReady=false;showBootError('The game could not start. Reload to try again.');}
 };
 const screen=document.querySelector('#screen');
@@ -280,26 +280,51 @@ function syncSurface(){
 }
 new ResizeObserver(syncSurface).observe(screen);
 window.addEventListener('resize',syncSurface);
-function startCabinet(mask=8){
-  if(running||!runtimeReady)return;
-  boot.hidden=true;delete canvas.dataset.ready;
-  document.body.classList.add('game-running');
-  running=true;canvas.focus();syncSurface();
-  requestAnimationFrame(pollGamepad);
-  Module.callMain([]);
-  // A fresh cabinet does not accept start during its initial boot frames.
-  // One Start gesture both unlocks browser audio and starts the chosen game.
-  function startWhenReady(){
-    if(playing)return;
-    if(Module._galaga_get_frame()>=180){pulse(mask);return;}
-    requestAnimationFrame(startWhenReady);
-  }
-  requestAnimationFrame(startWhenReady);
+let pendingStart=0;
+function resumeCabinetAudio(){
+  const audio=Module.SDL2?.audioContext;
+  if(audio&&audio.state!=='running')audio.resume().catch(()=>{});
 }
-// A canvas click follows touch release, when mobile browsers grant audio activation.
+function bootCabinet(){
+  if(running||!runtimeReady)return;
+  boot.hidden=true;
+  running=true;syncSurface();
+  canvas.focus({preventScroll:true});
+  requestAnimationFrame(pollGamepad);
+  requestAnimationFrame(deliverStart);
+  Module.callMain([]);
+}
+function deliverStart(){
+  if(!running)return;
+  if(pendingStart&&Module._galaga_get_frame()>=180){
+    const mask=pendingStart;pendingStart=0;
+    if(!playing)pulse(mask);
+  }
+  requestAnimationFrame(deliverStart);
+}
+function requestStart(mask=8){
+  if(playing||scoreVisible||!pauseMenu.hidden)return;
+  if(running&&Module._galaga_get_frame()>=180){pendingStart=0;pulse(mask);}
+  else pendingStart=mask;
+}
+let lastTouchStart=-Infinity;
+function tapCabinet(event){
+  resumeCabinetAudio();
+  if(playing||scoreVisible||!pauseMenu.hidden)return;
+  if(event.cancelable)event.preventDefault();
+  requestStart();
+}
+canvas.addEventListener('pointerup',event=>{
+  if(event.pointerType!=='touch'||!event.isPrimary||!event.isTrusted)return;
+  lastTouchStart=performance.now();tapCabinet(event);
+},{capture:true,passive:false});
+if(!window.PointerEvent)canvas.addEventListener('touchend',event=>{
+  if(!event.isTrusted||event.touches.length)return;
+  lastTouchStart=performance.now();tapCabinet(event);
+},{capture:true,passive:false});
 canvas.addEventListener('click',event=>{
-  if(!runtimeReady||running||event.button!==0)return;
-  event.preventDefault();startCabinet();
+  if(event.button!==0||performance.now()-lastTouchStart<500)return;
+  tapCabinet(event);
 });
 for(const button of document.querySelectorAll('[data-key]')){
   const key=Number(button.dataset.key);
@@ -344,8 +369,8 @@ function pollGamepad(){
   if(edge&8)switchView();
   const bits=((pressed(14)||padAxis<0)?1:0)|((pressed(15)||padAxis>0)?2:0)|((held&4)?32:0);
   if(bits!==gamepadKeys){gamepadKeys=bits;Module._galaga_web_input(keys|gamepadKeys);}
-  if(edge&16)pulse(8);
-  if((edge&128)&&!playing)pulse(65536);
+  if(edge&16)requestStart(8);
+  if((edge&128)&&!playing)requestStart(65536);
   if(edge&1)pulse(4);
 }
 const boardButton=document.querySelector('#global-scores');
@@ -379,9 +404,13 @@ document.querySelector('#pause-scores').addEventListener('click',()=>pulse(32768
 closeScores.addEventListener('click',()=>pulse(32768));
 window.addEventListener('keydown',event=>{
   const modified=event.ctrlKey||event.altKey||event.metaKey;
-  if(!running&&runtimeReady&&!modified&&['Enter','Space','Digit2'].includes(event.code)){
+  if(!modified&&!event.repeat&&(event.code==='F11'||(event.code==='Escape'&&activeFullscreen()))&&
+      changeFullscreen(event.code==='Escape')){
+    event.preventDefault();event.stopImmediatePropagation();return;
+  }
+  if(!playing&&pauseMenu.hidden&&!scoreVisible&&!modified&&['Enter','Space','Digit2'].includes(event.code)){
     event.preventDefault();event.stopImmediatePropagation();
-    if(!event.repeat)startCabinet(event.code==='Digit2'?65536:8);
+    if(!event.repeat){resumeCabinetAudio();requestStart(event.code==='Digit2'?65536:8);}
     return;
   }
   if(running&&event.code==='F5'&&!modified){
@@ -423,6 +452,32 @@ function loseFocus(){
   if(running)Module._galaga_web_input(0);
 }
 window.addEventListener('blur',loseFocus);
+window.addEventListener('pointerup',resumeCabinetAudio,{capture:true,passive:true});
+window.addEventListener('keydown',resumeCabinetAudio,{capture:true});
+function activeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function changeFullscreen(exitOnly=false){
+  const active=activeFullscreen();
+  const stage=document.querySelector('main');
+  const action=active?(document.exitFullscreen||document.webkitExitFullscreen):
+                    (!exitOnly&&(stage.requestFullscreen||stage.webkitRequestFullscreen));
+  if(typeof action!=='function')return false;
+  try{Promise.resolve(action.call(active?document:stage)).catch(()=>{});}
+  catch(_){return false;}
+  return true;
+}
+function reconnectViewport(){
+  loseFocus();padPrevious=~0;
+  lastRenderW=lastRenderH=0;
+  requestAnimationFrame(()=>{
+    syncSurface();
+    if(!running||document.hidden)return;
+    if(!pauseMenu.hidden)paintPause3D();
+    if(!scoreVisible&&pauseMenu.hidden)canvas.focus({preventScroll:true});
+  });
+}
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,reconnectViewport);
+window.addEventListener('pageshow',event=>{if(event.persisted)reconnectViewport();});
+window.visualViewport?.addEventListener('resize',syncSurface);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();});
 window.addEventListener('keydown',event=>{if(running&&pauseMenu.hidden&&event.target===canvas&&['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();});
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
