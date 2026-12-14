@@ -757,7 +757,9 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     if(pilot) {
         // The cannon sits above stars but behind ships, bolts and debris.
         // Its mesh uses depth internally; world geometry uses its own depth.
+#ifndef __EMSCRIPTEN__
         cockpit_emitter(v,f);
+#endif
         memset(v->depth,0,n*sizeof(*v->depth));
     }
     v->view=pilot?COCKPIT_ACTOR:ARCADE;

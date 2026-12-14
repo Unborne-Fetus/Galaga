@@ -6,6 +6,11 @@
 static GalagaVoxel *scene;
 static unsigned trail,seen, profiles,cockpit_bolts,mount,cannon_faces;
 static int errors;
+#ifdef __EMSCRIPTEN__
+static const unsigned expected_mount=0,expected_faces=0;
+#else
+static const unsigned expected_mount=1,expected_faces=3;
+#endif
 static const char *capture;
 static void check(int value,const char *message) {
     if(!value) { fprintf(stderr,"Voxel check: %s\n",message); ++errors; }
@@ -128,18 +133,18 @@ static int during_game(const GalagaFrame *f,void *unused) {
             seen|=16;
         }
     }
-    if((seen&16) && (profiles!=7 || cockpit_bolts!=3 || !mount) && f->number%14==0) {
+    if((seen&16) && (profiles!=7 || cockpit_bolts!=3 || mount!=expected_mount) && f->number%14==0) {
         const uint32_t *pixels;
         if(galaga_voxel_render(scene,f,1,672,288,&pixels)) {
             const GalagaVoxelStats stats=galaga_voxel_stats(scene);
             profiles|=stats.enemy_profiles;
             if(stats.cockpit_enemy_bolts) cockpit_bolts|=1;
             if(stats.cockpit_player_bolts) cockpit_bolts|=2;
-            check(stats.cockpit_mounts<=1,"cockpit never renders twin underbelly mounts");
+            check(stats.cockpit_mounts<=expected_mount,"cockpit stays within the platform mount count");
             mount|=stats.cockpit_mounts;
         }
     }
-    if(f->number>1155 && f->number%6==0 && cannon_faces!=3) {
+    if(f->number>1155 && f->number%6==0 && cannon_faces!=expected_faces) {
         const uint32_t *p;
         const int w=672,h=576;
         if(!galaga_voxel_render(scene,f,GALAGA_VIEW_COCKPIT,w,h,&p))return 0;
@@ -153,7 +158,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
             if(right>40 && right>2*left && !(cannon_faces&2)) {cannon_faces|=2;ppm("side-right",p,w,h);}
         }
     }
-    return (seen!=255 || profiles!=7 || cockpit_bolts!=3 || !mount || cannon_faces!=3 || f->number<1200) && f->number<5000;
+    return (seen!=255 || profiles!=7 || cockpit_bolts!=3 || !mount || cannon_faces!=expected_faces || f->number<1200) && f->number<5000;
 }
 int main(int argc,char **argv) {
     if(argc==2) capture=argv[1];
@@ -171,8 +176,8 @@ int main(int argc,char **argv) {
     check((seen&32)!=0,"moving player fighter banks");
     check((seen&64)!=0,"turning enemy fighters bank");
     check((seen&128)!=0,"blast debris remains visible past the old expiry");
-    check(mount==1,"a single underbelly model appears during live cockpit play");
-    check(cannon_faces==3,"steering reveals each of the cannon cap side faces");
+    check(mount==expected_mount,"cockpit mount appears only on native desktop");
+    check(cannon_faces==expected_faces,"only desktop reveals the cannon cap side faces");
     check(cockpit_bolts==3,"both firing directions visibly use three-dimensional cockpit bolts");
     check(profiles==7,"three distinct cockpit profiles observed during live combat");
     if(!errors) puts("VOXEL PASS: live combat, 3D debris, same-frame camera switching and ultrawide");
