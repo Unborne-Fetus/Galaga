@@ -63,7 +63,7 @@ function showBootError(message){statusLabel.textContent=message;boot.hidden=fals
 const crosshair=document.querySelector('#crosshair');
 function refreshCrosshair(){
   const active=running&&playing&&cockpitActive&&pauseMenu.hidden&&!scoreVisible;
-  crosshair.hidden=!active;
+  crosshair.toggleAttribute('hidden',!active);
   canvas.toggleAttribute('data-pointing',active);
 }
 const pauseMenu=document.querySelector('#pause'),resume=document.querySelector('#resume'),closeScores=document.querySelector('#score-view');
@@ -314,12 +314,12 @@ function pointAt(event){
   crosshair.style.left=(100*u)+'%';crosshair.style.top=(100*t)+'%';
   return [u,t];
 }
-canvas.addEventListener('pointermove',event=>{if(!crosshair.hidden)pointAt(event);});
+canvas.addEventListener('pointermove',event=>{if(!crosshair.hasAttribute('hidden'))pointAt(event);});
 // Canvas click follows touch release, when mobile browsers grant audio activation.
 canvas.addEventListener('click',event=>{
   if(!runtimeReady||event.button!==0)return;
   if(!running){event.preventDefault();startCabinet();return;}
-  if(crosshair.hidden||!Module._galaga_web_point_fire)return;
+  if(crosshair.hasAttribute('hidden')||!Module._galaga_web_point_fire)return;
   const pt=pointAt(event);
   if(pt){event.preventDefault();canvas.focus();Module._galaga_web_point_fire(pt[0],pt[1]);}
 });
