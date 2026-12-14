@@ -189,7 +189,7 @@ static void toggle_pixels(void) {
     announce_view();
 }
 #ifdef __EMSCRIPTEN__
-static int web_width,web_height,web_playing;
+static int web_width,web_height,web_playing,web_player_blast;
 void galaga_web_resize(int width,int height) {
     if(width>0 && width<=4096 && height>0 && height<=4096) {
         web_width=width;web_height=height;
@@ -203,10 +203,21 @@ static void apply_web_size(void) {
     web_width=web_height=0;
 }
 #endif
+#ifdef __EMSCRIPTEN__
+static int web_point_pending;
+static float web_point_u,web_point_v;
+void galaga_web_point_fire(float u,float v) {
+    if(!web_playing||!cockpit||paused||scores_visible||!(u>=0.f&&u<=1.f&&v>=0.f&&v<=1.f))return;
+    web_point_u=u;web_point_v=v;web_point_pending=1;
+}
+#endif
 void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys; }
 
 static void show_pause(int show) {
     paused=show;
+#ifdef __EMSCRIPTEN__
+    if(show){web_point_pending=0;galaga_set_pointer_aim(0,0);}
+#endif
     if(show) save_profile();
     if(audio) SDL_ClearQueuedAudio(audio);
     next_frame=0;
@@ -615,6 +626,21 @@ static int tick(const GalagaFrame *f,void *unused) {
         if(f->number>=1038 && f->number<=1058) keys|=pad_keys;
         else if(f->number>600) keys|=(f->number/120)%2?GALAGA_LEFT:GALAGA_RIGHT;
     }
+#ifdef __EMSCRIPTEN__
+    // A single visual event on the player's real explosion edge. A wingman,
+    // enemy, tractor beam, classic view, or camera switch cannot trigger it.
+    const int player_blast=playing && f->stage && (f->blast_mask&(UINT64_C(1)<<(0x62/2)));
+    if(player_blast && !web_player_blast && cockpit && !paused && !scores_visible)
+        EM_ASM({if(Module.galagaCockpitExplosion)Module.galagaCockpitExplosion();});
+    web_player_blast=player_blast;
+    unsigned target_x=0,target_y=0;
+    if(!playing || !f->stage || paused || scores_visible || !cockpit || !f->positions[0x62])
+        galaga_set_pointer_aim(0,0);
+    else if(web_point_pending &&
+       galaga_voxel_pointer_field(voxel,web_point_u,web_point_v,&target_x,&target_y))
+        galaga_set_pointer_aim(target_x,target_y);
+    web_point_pending=0;
+#endif
     galaga_set_input(keys);
     if(f->board_revision!=saved_board_revision &&
        (f->board_revision!=last_seen_board_revision || f->number%60==0)) save_scoreboard(f->board_revision);

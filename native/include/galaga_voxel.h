@@ -26,5 +26,6 @@ void galaga_tile_pixels(const GalagaFrame *f, uint32_t out[GALAGA_WIDTH*GALAGA_H
 void galaga_voxel_step(GalagaVoxel *v, const GalagaFrame *f);
 int galaga_voxel_render(GalagaVoxel *v, const GalagaFrame *f, int cockpit,
                         int width, int height, const uint32_t **pixels);
+int galaga_voxel_pointer_field(const GalagaVoxel *,float,float,unsigned *,unsigned *);
 GalagaVoxelStats galaga_voxel_stats(const GalagaVoxel *v);
 #endif
