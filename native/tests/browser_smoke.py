@@ -58,6 +58,10 @@ def main():
                 getComputedStyle(heading).color==='rgb(255, 0, 0)' &&
                 document.activeElement.id==='resume';
         }'''), 'Pause menu is missing the exact arcade font or initial focus'
+        page.keyboard.press('ArrowDown')
+        assert page.evaluate("document.activeElement.id")=='pause-view'
+        page.keyboard.press('ArrowUp')
+        assert page.evaluate("document.activeElement.id")=='resume'
         page.screenshot(path=str(args.output/'pause-desktop.png'))
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')

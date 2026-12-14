@@ -30,8 +30,6 @@ struct GalagaVoxel {
     int started;
     Particle debris[PARTICLES];
     uint32_t overlay[GALAGA_WIDTH*GALAGA_HEIGHT];
-    uint32_t *hud_surface;
-    size_t hud_capacity;
     HudPixel *hud_pixels;
     size_t hud_used,hud_sparse_capacity;
     int hud_w,hud_h;
@@ -41,7 +39,7 @@ struct GalagaVoxel {
 };
 GalagaVoxel *galaga_voxel_create(void) { return calloc(1,sizeof(GalagaVoxel)); }
 void galaga_voxel_destroy(GalagaVoxel *v) {
-    if(v) { free(v->rgb); free(v->depth); free(v->hud_surface); free(v->hud_pixels); free(v); }
+    if(v) { free(v->rgb); free(v->depth); free(v->hud_pixels); free(v); }
 }
 GalagaVoxelStats galaga_voxel_stats(const GalagaVoxel *v) { return v->stats; }
 static uint32_t hash32(uint32_t x) {
@@ -643,39 +641,27 @@ static void tile_layer(GalagaVoxel *v,const GalagaFrame *f) {
         unsigned visible=0;
         for(size_t i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) visible+=(v->overlay[i]!=0);
         v->stats.hud_pixels=visible;
-        if(n>v->hud_capacity) {
-            uint32_t *b=realloc(v->hud_surface,n*sizeof(*b));
-            if(b){v->hud_surface=b;v->hud_capacity=n;}
-        }
-        if(n>v->hud_capacity) {
-            memset(v->depth,0,n*sizeof(*v->depth));
-            pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);
-            return;
-        }
-        memset(v->hud_surface,0,n*sizeof(*v->hud_surface));
+        // Draw into the scene with a clean depth buffer. Marked depth values
+        // identify the HUD's projected pixels, so caching needs no full-size
+        // third surface even on a large ultrawide window.
         memset(v->depth,0,n*sizeof(*v->depth));
-        uint32_t *scene=v->rgb;
-        v->rgb=v->hud_surface;
         pixel_layer(v,v->overlay,0,0,GALAGA_WIDTH,GALAGA_HEIGHT);
-        v->rgb=scene;
         size_t count=0;
-        for(size_t i=0;i<n;++i) count+=(v->hud_surface[i]!=0);
+        for(size_t i=0;i<n;++i) count+=(v->depth[i]>0.f);
         if(count>v->hud_sparse_capacity) {
             HudPixel *b=realloc(v->hud_pixels,count*sizeof(*b));
             if(b){v->hud_pixels=b;v->hud_sparse_capacity=count;}
         }
-        if(count>v->hud_sparse_capacity) {
-            for(size_t i=0;i<n;++i) if(v->hud_surface[i]) scene[i]=v->hud_surface[i];
-            return;
-        }
+        if(count>v->hud_sparse_capacity) return;  // HUD already drawn.
         v->hud_used=0;
-        for(uint32_t i=0;i<n;++i) if(v->hud_surface[i])
-            v->hud_pixels[v->hud_used++]=(HudPixel){i,v->hud_surface[i]};
+        for(uint32_t i=0;i<n;++i) if(v->depth[i]>0.f)
+            v->hud_pixels[v->hud_used++]=(HudPixel){i,v->rgb[i]};
         memcpy(v->hud_tiles,f->tiles,sizeof(v->hud_tiles));
         memcpy(v->hud_colors,f->colors,sizeof(v->hud_colors));
         v->hud_visual_pixels=visible;
         v->hud_w=v->w;
         v->hud_h=v->h;
+        return; // Fresh layer is already composited.
     }
     v->stats.hud_pixels=v->hud_visual_pixels;
     for(size_t i=0;i<v->hud_used;++i) v->rgb[v->hud_pixels[i].offset]=v->hud_pixels[i].color;

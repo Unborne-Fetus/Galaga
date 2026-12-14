@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.4.8 LANGUAGES C)
+project(GalagaNative VERSION 0.4.9 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -65,6 +65,11 @@ if(BUILD_TESTING)
     "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>"
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
+  add_test(NAME original_full_three_bonus_round_playthrough COMMAND
+    "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>"
+    "-DEXTRA_MODE=DEEP" "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/playthrough.cmake")
+  set_tests_properties(original_full_three_bonus_round_playthrough PROPERTIES TIMEOUT 50)
   add_test(NAME original_special_dive COMMAND "${CMAKE_COMMAND}"
     "-DPLAYER=$<TARGET_FILE:galaga_playthrough_tests>" "-DEXTRA_MODE=SPECIAL"
     "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"

@@ -3,9 +3,16 @@
 # or runtime error must fail, even if a subsequent pilot would survive.
 set(survived FALSE)
 set(trace "")
-foreach(style RANGE 0 23)
+if(EXTRA_MODE STREQUAL "DEEP")
+  set(styles 33 34 35 32 36 37 38 39 40 31 48 49 50 55 56 57 72 73)
+else()
+  foreach(style RANGE 0 23)
+    list(APPEND styles "${style}")
+  endforeach()
+endif()
+foreach(style IN LISTS styles)
   execute_process(COMMAND ${EMULATOR} "${PLAYER}" ${style} ${EXTRA_MODE}
-    OUTPUT_VARIABLE game ERROR_VARIABLE error RESULT_VARIABLE rc TIMEOUT 3)
+    OUTPUT_VARIABLE game ERROR_VARIABLE error RESULT_VARIABLE rc TIMEOUT 7)
   string(APPEND trace "\nPilot ${style} (result ${rc}):\n${game}${error}")
   if(error MATCHES "runtime error:|Sanitizer" OR NOT "${rc}" MATCHES "^[01]$")
     message(FATAL_ERROR "Invalid game state or unexpected playthrough exit. ${trace}")

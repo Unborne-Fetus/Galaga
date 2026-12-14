@@ -14,9 +14,10 @@
 .pause-card{--cabinet-font:16px;display:grid;gap:2px;width:min(94%,380px);max-height:96%;overflow:auto;padding:14px 12px;background:#000f;font:var(--cabinet-font)/1.45 "Galaga Cabinet",monospace;text-transform:uppercase;color:#dedeff}
 .pause-card h2{color:#ff0000;font:inherit;font-size:2em;line-height:1;margin:0 0 7px;padding-bottom:10px;border-bottom:2px solid #ff0000}
 .pause-card button,.pause-card a{position:relative;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-radius:0;font:inherit;text-transform:inherit;padding:9px 3px 9px 23px;min-height:38px;text-decoration:none}
-.pause-card :is(button,a):is(:focus,:hover){color:#ffff00;background:transparent}
+.pause-card :is(button,a):focus{color:#ffff00;background:transparent}
+.pause-card :is(button,a):hover:not(:focus){background:#111521}
 .pause-card :is(button,a):focus-visible{outline:1px solid #ffff00;outline-offset:-1px}
-.pause-card :is(button,a):is(:focus,:hover)::before{content:"";position:absolute;left:7px;top:50%;transform:translateY(-50%);width:8px;height:14px;background:currentColor;clip-path:polygon(0 0,25% 0,25% 14%,50% 14%,50% 29%,75% 29%,75% 43%,100% 43%,100% 57%,75% 57%,75% 71%,50% 71%,50% 86%,25% 86%,25% 100%,0 100%)}
+.pause-card :is(button,a):focus::before{content:"";position:absolute;left:7px;top:50%;transform:translateY(-50%);width:8px;height:14px;background:currentColor;clip-path:polygon(0 0,25% 0,25% 14%,50% 14%,50% 29%,75% 29%,75% 43%,100% 43%,100% 57%,75% 57%,75% 71%,50% 71%,50% 86%,25% 86%,25% 100%,0 100%)}
 .pause-card #update-status:empty{display:none}
 .pause-card #update-status{color:#00deff;font:inherit;font-size:.75em;margin:6px 0;overflow-wrap:anywhere}
 @media(max-width:425px){.pause-card{--cabinet-font:14px;padding-inline:9px}.pause-card button,.pause-card a{min-height:44px;padding-left:19px}}
@@ -182,9 +183,15 @@ window.addEventListener('keydown',event=>{
     event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)pulse(event.code==='F2'?8192:16384);return;
   }
   if(!pauseMenu.hidden){
+    const items=Array.from(pauseMenu.querySelectorAll('button:not([disabled]),a:not([hidden])'));
+    const index=items.indexOf(document.activeElement);
+    if(items.length && ['ArrowUp','ArrowDown'].includes(event.code)){
+      event.preventDefault();event.stopImmediatePropagation();
+      const move=event.code==='ArrowUp'?-1:1;
+      items[index<0?0:(index+move+items.length)%items.length].focus();
+      return;
+    }
     if(event.code==='Tab'){
-      const items=Array.from(pauseMenu.querySelectorAll('button:not([disabled]),a:not([hidden])'));
-      const index=items.indexOf(document.activeElement);
       if((!event.shiftKey&&index===items.length-1)||(event.shiftKey&&index===0)){
         event.preventDefault();items[event.shiftKey?items.length-1:0].focus();
       }
