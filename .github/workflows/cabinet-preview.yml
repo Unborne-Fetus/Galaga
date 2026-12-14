@@ -30,7 +30,7 @@ jobs:
             ctx=b.new_context(viewport={'width':390 if mobile else 1050,'height':844 if mobile else 720},is_mobile=mobile,has_touch=mobile)
             page=ctx.new_page(); fail=[];page.on('pageerror',lambda exc:fail.append(str(exc)))
             page.goto(url)
-            page.wait_for_function('typeof Module._galaga_get_frame==="function"&&Module._galaga_get_frame()>190',timeout=20000)
+            page.wait_for_function("document.querySelector('#canvas').hasAttribute('data-ready')&&Module._galaga_get_frame()>190",timeout=20000)
             page.wait_for_function('''() => {const c=document.querySelector('canvas'),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
                 let seen=0;for(let i=0;i<p.length;i+=16)if(p[i]+p[i+1]+p[i+2]>120&&++seen>70)return true;return false;}''')
             assert not page.locator('main>header').is_visible()
