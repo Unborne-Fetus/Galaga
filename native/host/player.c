@@ -117,7 +117,7 @@ static void load_record(const char *key,char *data,size_t size) {
 static int store_record(const char *key,const char *data) {
     return EM_ASM_INT({
         try {
-            let key='',value='';
+            let key='';let value='';
             for(let i=0;HEAPU8[$0+i];i++)key+=String.fromCharCode(HEAPU8[$0+i]);
             for(let i=0;HEAPU8[$1+i];i++)value+=String.fromCharCode(HEAPU8[$1+i]);
             localStorage.setItem(key,value);return 1;

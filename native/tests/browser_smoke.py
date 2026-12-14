@@ -74,6 +74,13 @@ def main():
             return color[3]===0;
         }"""), 'Pause artwork draws a box behind the standalone lettering'
         page.screenshot(path=str(args.output/'pause-desktop.png'))
+        paused_at=page.evaluate('Module._galaga_get_frame()')
+        page.get_by_role('button',name='Local top scores',exact=True).click()
+        page.get_by_role('button',name='Close scores',exact=True).wait_for(state='visible')
+        assert page.evaluate('Module._galaga_get_frame()')==paused_at
+        page.screenshot(path=str(args.output/'local-scores.png'))
+        page.get_by_role('button',name='Close scores',exact=True).click()
+        page.get_by_role('dialog',name='Paused').wait_for(state='visible')
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
         page.wait_for_timeout(250)
@@ -173,11 +180,19 @@ def main():
         page.evaluate('testPad.buttons[9].pressed=false')
         saved=page.evaluate("localStorage.getItem('galaga.profile.v1')").split()
         assert saved[:2]==['GALAGA','1'] and int(saved[2])>=20000 and saved[3:]==['1','1','1','1']
+        # Seed the exact serialized format from the native initials regression
+        # and verify the freshly loaded WebAssembly instance actually reads it.
+        page.evaluate("""() => localStorage.setItem('galaga.scoreboard.v1',
+            ['GALAGA BOARD 1','001950 ZAB','000000 ---','000000 ---','000000 ---',
+            '000000 ---',''].join('\\n'))""")
         page.reload(wait_until='networkidle')
         page.locator('#play:not([disabled])').wait_for(timeout=30000)
         assert page.locator('#version').inner_text().startswith('V')
         page.locator('#play').click()
         page.wait_for_function('Module._galaga_get_frame()>12 && Module._galaga_get_view()===1')
+        assert page.evaluate('Module._galaga_local_score_points(0)')==1950
+        assert page.evaluate('Module._galaga_local_score_initials(0)')==0x42415a
+        assert page.evaluate('Module._galaga_local_score_points(5)')==0
         page.keyboard.press('Escape')
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
