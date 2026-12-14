@@ -78,8 +78,16 @@ static Point project(const GalagaVoxel *v,Vec p) {
         float sx=v->focal*(p.x-v->pilot)/d,sy=v->focal*(COCKPIT_EYE_Z-p.z)/d;
         return (Point){v->cx+sx,v->cy+sy,1.f/d};
     }
+    if(v->view==COCKPIT_CANNON) {
+        // Offset the camera slightly above and to one side of the mounted
+        // emitter, exposing its walls without changing the symmetric mesh.
+        const float z=p.z-4.8f;
+        const float perspective=1.f+.0018f*(p.y-218.f);
+        return (Point){v->cx+((p.x-112.f)*perspective+.95f*z)*v->scale,
+                       v->cy+(p.y-145.344f-.65f*z)*v->scale,170.f+p.z};
+    }
     // The HUD's front pixel grid stays crisp while the unit cube sides are visible.
-    float x=(p.x-112.f+(v->view==HUD?-.88f:v->view==COCKPIT_CANNON?0.f:.38f)*p.z)*v->scale+v->cx;
+    float x=(p.x-112.f+(v->view==HUD?-.88f:.38f)*p.z)*v->scale+v->cx;
     float y=(p.y-144.f+(v->view==HUD?-.69f:-.28f)*p.z)*v->scale+v->cy;
     return (Point){x,y,170.f+p.z};
 }
@@ -475,15 +483,16 @@ static void spar(GalagaVoxel *v,float x1,float y1,float x2,float y2,float width,
     panel_quad(v,d,c,g,h,tint(color,153));
 }
 // Extruded quadrilateral for smooth, low-profile cockpit artwork.
-static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,float far_w,uint32_t ink) {
+static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,float far_w,float crown,uint32_t ink) {
     // Mirrored six-point section: flat top with two low, matching chamfers.
     static const float side[]={-1.f,-1.f,-.92f,.92f,1.f,1.f};
-    static const float height[]={1.4f,4.25f,4.8f,4.8f,4.25f,1.4f};
-    static const unsigned shade[]={154,203,255,203,154,123};
+    static const float height[]={-.7f,4.15f,4.8f,4.8f,4.15f,-.7f};
+    static const unsigned shade[]={140,190,255,218,161,120};
     Vec near[6],far[6];
     for(int i=0;i<6;++i) {
-        near[i]=(Vec){112.f+near_w*side[i],near_y,height[i]};
-        far[i]=(Vec){112.f+far_w*side[i],far_y,height[i]};
+        const float z=height[i]+((i>0 && i<5)?crown:0.f);
+        near[i]=(Vec){112.f+near_w*side[i],near_y,z};
+        far[i]=(Vec){112.f+far_w*side[i],far_y,z};
     }
     for(int i=0;i<6;++i) {
         const int j=(i+1)%6;
@@ -530,12 +539,12 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         // Parallel sides and a square shoulder keep the low-profile
         // arcade cannon angular. Only the tip corners have a small chamfer.
         v->view=COCKPIT_CANNON;
-        cannon_span(v,273.f,9.1f,218.f,9.1f,0xffe9efff);
-        cannon_span(v,218.f,15.3f,190.f,15.3f,0xffed2542);
-        cannon_span(v,190.f,15.3f,189.f,14.4f,0xffed2542);
+        cannon_span(v,273.f,9.1f,218.f,9.1f,0.f,0xffe9efff);
+        cannon_span(v,218.f,15.3f,187.5f,15.3f,2.6f,0xffed2542);
+        cannon_span(v,187.5f,15.3f,186.5f,14.4f,2.6f,0xffed2542);
         if(frame->number<v->flash) {
-            panel_quad(v,(Vec){109.5f,188.7f,4.8f},(Vec){110.5f,184.f,4.8f},
-                         (Vec){113.5f,184.f,4.8f},(Vec){114.5f,188.7f,4.8f},0xffffefbf);
+            panel_quad(v,(Vec){109.5f,186.2f,7.4f},(Vec){110.5f,181.5f,7.4f},
+                         (Vec){113.5f,181.5f,7.4f},(Vec){114.5f,186.2f,7.4f},0xffffefbf);
         }
         v->view=ARCADE;
         ++v->stats.cockpit_mounts;
