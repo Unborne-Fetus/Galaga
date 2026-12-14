@@ -315,13 +315,27 @@ function pointAt(event){
   return [u,t];
 }
 canvas.addEventListener('pointermove',event=>{if(!crosshair.hasAttribute('hidden'))pointAt(event);});
-// Canvas click follows touch release, when mobile browsers grant audio activation.
+function fireAt(event){
+  if(crosshair.hasAttribute('hidden')||!Module._galaga_web_point_fire)return false;
+  const pt=pointAt(event);
+  if(!pt)return false;
+  event.preventDefault();canvas.focus();Module._galaga_web_point_fire(pt[0],pt[1]);
+  return true;
+}
+let lastTouchFire=null;
+// SDL may suppress a synthetic mouse click after a touch, so fire directly
+// on primary touch release. Suppress a follow-on compatibility click.
+canvas.addEventListener('pointerup',event=>{
+  if(running&&event.pointerType==='touch'&&event.isPrimary&&fireAt(event))
+    lastTouchFire={x:event.clientX,y:event.clientY,t:performance.now()};
+});
+// For a fresh session the trusted canvas click still only starts the board.
 canvas.addEventListener('click',event=>{
   if(!runtimeReady||event.button!==0)return;
   if(!running){event.preventDefault();startCabinet();return;}
-  if(crosshair.hasAttribute('hidden')||!Module._galaga_web_point_fire)return;
-  const pt=pointAt(event);
-  if(pt){event.preventDefault();canvas.focus();Module._galaga_web_point_fire(pt[0],pt[1]);}
+  if(lastTouchFire&&performance.now()-lastTouchFire.t<450&&
+      Math.hypot(event.clientX-lastTouchFire.x,event.clientY-lastTouchFire.y)<9)return;
+  fireAt(event);
 });
 for(const button of document.querySelectorAll('[data-key]')){
   const key=Number(button.dataset.key);

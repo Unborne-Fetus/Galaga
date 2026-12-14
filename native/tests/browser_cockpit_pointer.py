@@ -38,15 +38,22 @@ with sync_playwright() as api:
             page.keyboard.press("Tab")
         cross=page.locator("#crosshair")
         cross.wait_for(state="visible")
+        box = canvas.bounding_box()
+        x = box["x"] + .68 * box["width"]
+        y = box["y"] + .34 * box["height"]
         if not touch:
             page.mouse.move(x,y)
             assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
             assert 33 < cross.evaluate("n => parseFloat(n.style.top)") < 35
         page.touchscreen.tap(x, y) if touch else page.mouse.click(x, y)
-        assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
+        page.wait_for_function("() => { const x=parseFloat(document.querySelector('#crosshair').style.left);return x>67&&x<69; }",timeout=5000)
         page.screenshot(path=p/("touch-click.png" if touch else "desktop-click.png"))
         page.wait_for_function("prior => Module._galaga_get_shots() > prior",arg=shot,timeout=10000)
-        assert 67 < cross.evaluate("n => parseFloat(n.style.left)") < 69
+        page.wait_for_function("() => { const x=parseFloat(document.querySelector('#crosshair').style.left);return x>67&&x<69; }",timeout=5000)
+        fired=page.evaluate("Module._galaga_get_shots()")
+        after=page.evaluate("Module._galaga_get_frame()")+35
+        page.wait_for_function("after => Module._galaga_get_frame() > after",arg=after)
+        assert fired==shot+1 and page.evaluate("Module._galaga_get_shots()")==fired, "one press must launch only one shot"
         page.screenshot(path=p/("touch-aim.png" if touch else "desktop-aim.png"))
         if touch:
             page.locator("#pause-button").tap()
