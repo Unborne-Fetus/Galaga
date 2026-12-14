@@ -1,5 +1,6 @@
 /* Golden entries read from the reviewed original program at 2900 and 290e. */
 #include <stdio.h>
+#include <string.h>
 #include "../recovered/gg1-3.c"
 #define CHECK(test) do { if(!(test)) { fprintf(stderr,"Stage check failed at line %d: %s\n",__LINE__,#test);return 1; } } while(0)
 int main(void) {
@@ -12,6 +13,20 @@ int main(void) {
         CHECK(stg_chllg_rnd_attrib[0]==bonus[group][0]);
         CHECK(stg_chllg_rnd_attrib[1]==bonus[group][1]);
         CHECK((mrw_sprite.cclr[8].b0&0x7f)==codes[(stage>>2)&7]/2);
+    }
+    // Each DIP-switch rank uses the cabinet's 26-row table and four-stage loop.
+    for(unsigned rank=0;rank<4;++rank) for(unsigned stage=1;stage<256;++stage) {
+        unsigned normalized=stage;
+        while(normalized>=27) normalized-=4;
+        mchn_cfg.rank=(uint8)rank;
+        plyr_actv.stg_ct=(uint8)normalized;
+        stg_bombr_setparms();
+        uint8 expected[10];
+        memcpy(expected,ds_new_stage_parms,sizeof expected);
+        plyr_actv.stg_ct=(uint8)stage;
+        stg_bombr_setparms();
+        CHECK(!memcmp(expected,ds_new_stage_parms,sizeof expected));
+        CHECK(ds_new_stage_parms[0x0a]==(stage<3 || (stage&3)==3?0:10));
     }
     puts("ORIGINAL STAGE TABLES PASS: all 64 challenging-stage selections and repeated initialization");return 0;
 }

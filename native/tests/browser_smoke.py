@@ -58,6 +58,8 @@ def main():
         page.wait_for_function('(before)=>Module._galaga_get_view()!=before',arg=view,timeout=2000)
         page.locator('#pause-style').click()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
+        page.locator('#pause-audio').click()
+        page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
         page.locator('#pause-mute').click()
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.evaluate("""() => {
@@ -134,7 +136,7 @@ def main():
         page.get_by_role('dialog',name='Paused').wait_for(state='visible')
         page.evaluate('testPad.buttons[9].pressed=false')
         saved=page.evaluate("localStorage.getItem('galaga.profile.v1')").split()
-        assert saved[:2]==['GALAGA','1'] and int(saved[2])>=20000 and saved[3:]==['1','1','1']
+        assert saved[:2]==['GALAGA','1'] and int(saved[2])>=20000 and saved[3:]==['1','1','1','1']
         page.reload(wait_until='networkidle')
         page.locator('#play:not([disabled])').wait_for(timeout=30000)
         assert page.locator('#version').inner_text().startswith('V')
@@ -143,6 +145,7 @@ def main():
         page.keyboard.press('Escape')
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
+        page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
         browser.close()
     severe=[m['text'] for m in console if m['type']=='error' and 'favicon.ico' not in m['text']]
     report={'state':state,'errors':errors,'console_errors':severe,'console':console}

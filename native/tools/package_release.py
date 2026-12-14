@@ -20,10 +20,10 @@ def main():
         'Enter: start / Left or Right (A or D): move / Space or J: fire\n'
         'X: hold for autofire / 5: insert a credit / M: mute / F11: fullscreen\n'
         'Esc or P: pause / Up, Down and Enter: select menu items\n'
-        'Tab: overhead or cockpit / F2: original pixels or overhead voxels\n'
+        'Tab: overhead or cockpit / F2: original pixels or voxels / F3: audio style\n'
         'Controller: D-pad or stick to move, south button to fire, west to autofire,\n'
         'Start to start/pause, and Back to change cameras.\n\n'
-        'High score, camera, arcade graphics and mute are saved on this device.\n'
+        'High score, camera, arcade graphics and audio settings are saved on this device.\n'
         'Original initials entry and full arcade parity are still being validated.\n\n'
         'The in-game check looks for public releases only, not private previews.\n'
         'https://github.com/Unborne-Fetus/Galaga/releases\n')

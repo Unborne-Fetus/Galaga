@@ -67,6 +67,14 @@ Original upstream files and hashes are listed in
   sprite variant mask. Reset the bomb-drop table cursor on each new stage,
   as the original routine does. Checks exercise all 64 challenging-stage
   selections twice, including repeated stage initialization.
+- Preserve the linear ROM byte lookup for bomber timing across row boundaries
+  ([original routine `c_08BE`](https://github.com/neiderm/arcade/blob/248be0d9d80e04cf24ec5eaa1a2b50aa2f90795f/galag/galagao_ASxxx/rom0/game_ctrl.s)).
+  A 40-enemy formation legitimately addresses the next row; the 2D C-array
+  expression instead invoked undefined behavior. The last lookup reads the
+  first opcode at 0935, matching the cabinet layout.
+- Correct the [stage table wrap and clone-attack threshold](https://github.com/neiderm/arcade/blob/248be0d9d80e04cf24ec5eaa1a2b50aa2f90795f/galag/galagao_ASxxx/rom0/new_stage.s).
+  The four-stage loop starts at 27, not 28; the threshold is zero on the first
+  two stages and during challenges, and ten otherwise.
 
 Native assets consist of the original character/sprite graphics, palette and
 lookup tables, plus the sound waveform PROM. They are compiled C arrays, not
@@ -77,9 +85,9 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
 - Local x86-64 Linux builds run the recovered game with keyboard-equivalent
   scripted movement and firing. The software renderer produces the original
   224 × 288 screen and the mixer produces nonzero signed PCM samples.
-- A scripted 18,000-frame session exercises the game and subsequent attract
-  mode with ASan/UBSan enabled. Tests check gameplay state, shots, enemy
-  activity, rendered pixels and generated audio.
+- Sanitized and optimized scripted sessions exercise gameplay, rendered pixels,
+  and PCM. A second run plays from the title to Stage 9 using only legal inputs
+  and verifies the displayed and awarded bonuses on Stages 3 and 7.
 - An SDL smoke test runs the real native frontend with dummy video/audio
   devices. This checks loading and the frontend path, not audible quality.
 - Windows and Linux native checks pass in CI. The local Chromium check loads
@@ -89,8 +97,8 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   mobile viewport sizes. Browser output uses SDL's Canvas framebuffer path.
 - This does not prove cycle-accurate arcade equivalence. Full stage coverage,
   challenging stages, capture/rescue, sound quality and exact timing still
-  need comparison against the original. The simplified host starfield also
-  needs further latch/timing validation. The HUD high score is session-only;
-  initials entry and persistent high-score storage are unfinished.
+  need runtime comparison against the original. The host starfield also
+  needs further latch/timing validation. High score persists on this device;
+  complete arcade initials-table behavior has not been independently verified.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

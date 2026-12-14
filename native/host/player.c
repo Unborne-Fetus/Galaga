@@ -20,9 +20,9 @@ static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static SDL_AudioDeviceID audio;
 static GalagaVoxel *voxel;
-static int tex_width,tex_height,cockpit,arcade_pixels,render_error;
+static int tex_width,tex_height,cockpit,arcade_pixels,classic_audio,render_error;
 static unsigned rendered_frames;
-enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY };
+enum { VIEW_KEY=64, PAUSE_KEY=128, MUTE_KEY=256, PIXEL_KEY=8192, SOUND_KEY=16384, HOST_KEYS=VIEW_KEY|PAUSE_KEY|MUTE_KEY|PIXEL_KEY|SOUND_KEY };
 #ifndef __EMSCRIPTEN__
 static int pause_selection, pause_smoke_seen;
 static SDL_GameController *pad;
@@ -40,7 +40,7 @@ static uint64_t next_frame;
 static unsigned web_keys,web_presses;
 static int smoke, paused, muted;
 static unsigned observed_stage,observed_shots;
-static GalagaProfile profile={GALAGA_SCORE_DEFAULT,0,0,0};
+static GalagaProfile profile={GALAGA_SCORE_DEFAULT,0,0,0,0};
 static int profile_dirty;
 static uint64_t profile_write_frame;
 
@@ -79,6 +79,7 @@ static void load_profile(void) {
     cockpit=profile.cockpit;
     muted=profile.muted;
     arcade_pixels=profile.original;
+    classic_audio=profile.classic_audio;
     galaga_set_saved_best(profile.best);
 }
 static void save_profile(void) {
@@ -87,6 +88,7 @@ static void save_profile(void) {
     profile.cockpit=cockpit;
     profile.muted=muted;
     profile.original=arcade_pixels;
+    profile.classic_audio=classic_audio;
     if(!galaga_profile_format(data,sizeof data,profile)) return;
 #ifdef __EMSCRIPTEN__
     if(EM_ASM_INT({
@@ -182,6 +184,17 @@ static void toggle_mute(void) {
     EM_ASM({if (Module.galagaShowMute) Module.galagaShowMute(!!$0);},muted);
 #endif
 }
+static void announce_audio(void) {
+#ifdef __EMSCRIPTEN__
+    EM_ASM({if(Module.galagaShowAudio)Module.galagaShowAudio(!!$0);},classic_audio);
+#endif
+}
+static void toggle_audio(void) {
+    classic_audio=!classic_audio;
+    profile_dirty=1;
+    save_profile();
+    announce_audio();
+}
 static void present(const GalagaFrame *f) {
 #ifdef __EMSCRIPTEN__
     apply_web_size();
@@ -221,7 +234,7 @@ static void present(const GalagaFrame *f) {
        SDL_UpdateTexture(texture,0,pixels,w*(int)sizeof(uint32_t))<0 ||
        SDL_RenderCopy(renderer,texture,NULL,target)<0) { render_error=1; return; }
 #ifndef __EMSCRIPTEN__
-    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,galaga_update_status());
+    if(paused) draw_pause_menu(renderer,width,height,pause_selection,cockpit,muted,arcade_pixels,classic_audio,galaga_update_status());
 #endif
     SDL_RenderPresent(renderer);
     if(!paused) ++rendered_frames;
@@ -297,7 +310,8 @@ static int activate_menu(void) {
         } else galaga_update_start();
         break;
     case 4: toggle_pixels();break;
-    case 5: return 0;
+    case 5: toggle_audio();break;
+    case 6: return 0;
     }
     return 1;
 }
@@ -340,8 +354,8 @@ static int tick(const GalagaFrame *f,void *unused) {
                 }
                 if(paused) {
 #ifndef __EMSCRIPTEN__
-                    if(key==SDLK_UP) pause_selection=(pause_selection+5)%6;
-                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%6;
+                    if(key==SDLK_UP) pause_selection=(pause_selection+6)%7;
+                    if(key==SDLK_DOWN) pause_selection=(pause_selection+1)%7;
                     if((key==SDLK_RETURN || key==SDLK_KP_ENTER) && !activate_menu()) return 0;
 #endif
                     continue;
@@ -349,6 +363,7 @@ static int tick(const GalagaFrame *f,void *unused) {
                 presses|=map_key(key);
                 if(key==SDLK_TAB) toggle_view();
                 if(key==SDLK_F2) toggle_pixels();
+                if(key==SDLK_F3) toggle_audio();
                 if(key==SDLK_m) toggle_mute();
                 if(key==SDLK_F11) SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
             }
@@ -360,8 +375,8 @@ static int tick(const GalagaFrame *f,void *unused) {
             if(paused) {
                 if(edge&(PAUSE_KEY|PAD_BACK)) show_pause(0);
                 else {
-                    if(edge&PAD_UP) pause_selection=(pause_selection+5)%6;
-                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%6;
+                    if(edge&PAD_UP) pause_selection=(pause_selection+6)%7;
+                    if(edge&PAD_DOWN) pause_selection=(pause_selection+1)%7;
                     if((edge&PAD_ACCEPT) && !activate_menu()) return 0;
                 }
             } else if((edge&PAUSE_KEY) && f->game_state==GALAGA_PLAYING) show_pause(1);
@@ -377,6 +392,7 @@ static int tick(const GalagaFrame *f,void *unused) {
         if(host_presses&VIEW_KEY) toggle_view();
         if(host_presses&MUTE_KEY) toggle_mute();
         if(host_presses&PIXEL_KEY) toggle_pixels();
+        if(host_presses&SOUND_KEY) toggle_audio();
         if(paused) present(f);
 #ifndef __EMSCRIPTEN__
         if(paused && smoke && !pause_smoke_seen) {
@@ -422,6 +438,11 @@ static int tick(const GalagaFrame *f,void *unused) {
             render_error=1;
         if(f->number==1105 && (arcade_pixels || cockpit || tex_width==GALAGA_WIDTH))
             render_error=1;
+        if(f->number==1120 || f->number==1140) {
+            SDL_Event event;SDL_zero(event);event.type=SDL_KEYDOWN;event.key.keysym.sym=SDLK_F3;
+            if(SDL_PushEvent(&event)<=0) render_error=1;
+        }
+        if((f->number==1125 && !classic_audio) || (f->number==1145 && classic_audio)) render_error=1;
         if(f->number==1030) {
             const SDL_VirtualJoystickDesc desc={
                 .version=SDL_VIRTUAL_JOYSTICK_DESC_VERSION,.type=SDL_JOYSTICK_TYPE_GAMECONTROLLER,
@@ -465,8 +486,8 @@ static int tick(const GalagaFrame *f,void *unused) {
     if(f->shots>observed_shots) observed_shots=f->shots;
     galaga_voxel_step(voxel,f);
     if(galaga_render_tick(f->number)) present(f);
-    int16_t samples[GALAGA_SAMPLES_PER_FRAME];
-    galaga_mix_audio(samples,GALAGA_SAMPLES_PER_FRAME);
+    int16_t samples[GALAGA_SAMPLES_PER_FRAME*2];
+    galaga_mix_stereo(f,samples,GALAGA_SAMPLES_PER_FRAME,classic_audio);
     if(audio) {
         if(muted) memset(samples,0,sizeof(samples));
         if(SDL_GetQueuedAudioSize(audio)>sizeof(samples)*5) SDL_ClearQueuedAudio(audio);
@@ -479,7 +500,7 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i) {
         if(!strcmp(argv[i],"--smoke")) smoke=1;
         else if(!strcmp(argv[i],"--help")) {
-            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: original pixels / voxels  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
+            puts("GALAGA " GALAGA_VERSION "\nEnter: start  Left/Right or A/D: move  Space/J: fire  X: autofire\n5: coin  P: pause  M: mute  Tab: cockpit / arcade  F2: pixels / voxels  F3: original / remastered audio  F11: fullscreen  Esc/P: pause menu (desktop Quit is in the menu)\nController: D-pad/stick, south button fire, west autofire, Start start/pause, Back view");return 0;
         } else { fprintf(stderr,"Unknown argument: %s\n",argv[i]);return 2; }
     }
     SDL_SetMainReady();
@@ -505,13 +526,14 @@ int main(int argc,char **argv) {
     voxel=galaga_voxel_create();
     if(!voxel) { fputs("Could not initialize the voxel renderer.\n",stderr);SDL_Quit();return 1; }
     SDL_AudioSpec wanted,got; SDL_zero(wanted);
-    wanted.freq=GALAGA_AUDIO_RATE;wanted.format=AUDIO_S16SYS;wanted.channels=1;wanted.samples=1024;
+    wanted.freq=GALAGA_AUDIO_RATE;wanted.format=AUDIO_S16SYS;wanted.channels=2;wanted.samples=1024;
     audio=SDL_OpenAudioDevice(0,0,&wanted,&got,0);
     if(audio) SDL_PauseAudioDevice(audio,0);
     else fprintf(stderr,"Audio device unavailable: %s\n",SDL_GetError());
     load_profile();
 #ifdef __EMSCRIPTEN__
     announce_view();
+    announce_audio();
     EM_ASM({if(Module.galagaShowMute)Module.galagaShowMute(!!$0);},muted);
 #else
     if(!smoke) find_controller();

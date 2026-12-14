@@ -44,6 +44,7 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | M | Mute / unmute |
 | Tab | Switch between arcade and cockpit view |
 | F2 | Toggle original pixels and the overhead voxel view |
+| F3 | Switch between remastered stereo and original cabinet audio |
 | F11 | Fullscreen |
 | ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
@@ -53,7 +54,7 @@ and in browsers that expose the standard Gamepad mapping: D-pad/stick to move,
 south button to fire, west button for autofire, Start to start/pause, and Back
 to change cameras. On desktop, the D-pad and south button navigate the pause
 menu. Controller disconnect during a round pauses the game. High score, camera
-and mute are remembered locally; they are not shared between devices.
+and audio settings are remembered locally; they are not shared between devices.
 **Check for Updates** checks public GitHub Releases in the background. It does
 not look for private previews. On desktop, extract the full ZIP to update.
 On a deployed Web build, reload to check the current build and fetch its matching
@@ -72,6 +73,9 @@ sampled from their actual arcade sprites. Every opaque sprite
 pixel, including both kinds of projectiles, text and reserve icons, becomes
 a 1×1×1 voxel. Explosions keep their source animation and add brighter,
 slower-moving fragments that spread along all three axes. Original scoring, collisions, movement and audio timing are unchanged.
+The remastered audio interpolates the original voice waveforms, separates them
+gently in stereo, and places synthesized explosions on the matching side.
+The original audio option retains the cabinet PCM mix.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
 The camera button mirrors Tab for touch devices. The cockpit radar marks actual
 enemy contacts by family and excludes debris and shots.

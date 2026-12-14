@@ -55,7 +55,7 @@ static const uint8 gctl_str_1up[3];
 static const uint8 gctl_str_2up[3];
 static const uint8 gctl_str_000[3];
 static const uint8 gctl_point_fctrs[16];
-static const uint8 gctl_bmbr_enbl_tmrdat[11][4];
+static const uint8 gctl_bmbr_enbl_tmrdat[45];
 static const uint8 d_08CD[10][3];
 static const uint8 d_08EB[10][3];
 
@@ -931,12 +931,12 @@ static void gctl_chllng_stg_end(void)
 
     if (40 == b_bug_flyng_hits_p_round)
     {
-        // sound-fx count/enable registers, default melody for challenge stage
+        // Sound-effect register for the perfect-round melody.
         b_9AA0[0x14] = 1; // ld   (hl),#1
     }
     else
     {
-        // sound effect count/enable registers, "perfect!" melody, challenge stg
+        // Sound-effect register for the ordinary challenge-round results melody.
         b_9AA0[0x0E] = 1; // ld   (hl),#1
     }
 
@@ -1451,12 +1451,10 @@ static uint8 c_08AD(uint8 const *pd)
 ;;---------------------------------------------------------------------------*/
 static uint8 gctl_bmbr_enbl_tmrs_set(uint8 A, uint8 L)
 {
-    uint8 rv, idx, sel;
-
-    idx = A * 4;
-    sel = b_bugs_actv_nbr / 10; // call c_divmod
-    rv = gctl_bmbr_enbl_tmrdat[L][idx + sel];
-    return rv;
+    /* c_08BE indexes the contiguous ROM byte bank. Forty live enemies
+       produce offset four, which deliberately crosses into the next row. */
+    const unsigned idx=(unsigned)(L+A)*4u+b_bugs_actv_nbr/10u;
+    return idx<sizeof gctl_bmbr_enbl_tmrdat?gctl_bmbr_enbl_tmrdat[idx]:0;
 }
 
 /*---------------------------------------------------------------------------*/
@@ -1489,21 +1487,23 @@ static const uint8 d_08EB[][3] =
     {0x01,0x01,0x01}
 };
 
-static const uint8 gctl_bmbr_enbl_tmrdat[][4] =
+static const uint8 gctl_bmbr_enbl_tmrdat[] =
 {
-//d_0909:
-    { 0x03, 0x03, 0x01, 0x01},
-    { 0x03, 0x03, 0x03, 0x01},
-    { 0x07, 0x03, 0x03, 0x01},
-    { 0x07, 0x03, 0x03, 0x03},
-    { 0x07, 0x07, 0x03, 0x03},
-    { 0x0F, 0x07, 0x03, 0x03},
-    { 0x0F, 0x07, 0x07, 0x03},
-    { 0x0F, 0x07, 0x07, 0x07},
-//d_0929:
-    { 0x06, 0x0A, 0x0F, 0x0F},
-    { 0x04, 0x08, 0x0D, 0x0D},
-    { 0x04, 0x06, 0x0A, 0x0A}
+    // ROM 0909: bomb masks.
+    0x03,0x03,0x01,0x01,
+    0x03,0x03,0x03,0x01,
+    0x07,0x03,0x03,0x01,
+    0x07,0x03,0x03,0x03,
+    0x07,0x07,0x03,0x03,
+    0x0F,0x07,0x03,0x03,
+    0x0F,0x07,0x07,0x03,
+    0x0F,0x07,0x07,0x07,
+    // ROM 0929: boss timing. The final full-formation lookup reaches 0935.
+    0x06,0x0A,0x0F,0x0F,
+    0x04,0x08,0x0D,0x0D,
+    0x04,0x06,0x0A,0x0A,
+    0x3A // First opcode of f_0935 (LD A,(nn)), as read by the original routine.
+
 };
 
 /*=============================================================================

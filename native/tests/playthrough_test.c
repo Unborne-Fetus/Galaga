@@ -1,0 +1,104 @@
+/* Automated QA reads public game frame state and drives only legal input. */
+#include "galaga_native.h"
+#include <stdio.h>
+#include <stdlib.h>
+static unsigned reached, active, bonus_mask, score_base[2], hit_count[2], score_armed, violations;
+static int old_x[64], last_sign;
+static int slot_x(const GalagaFrame *f,unsigned i) { return (int)f->positions[i]-8; }
+static int slot_y(const GalagaFrame *f,unsigned i) { return (int)f->positions[i+1]-32+256*(f->attributes[i+1]&1); }
+static int clip(int n,int a,int b) {return n<a?a:n>b?b:n;}
+static int text_at(const GalagaFrame *f,int pos,const char *message) {
+    while(*message) {
+        const char c=*message++;
+        if(pos<0 || f->tiles[pos]!=(c==' '?0x24:c-'A'+0x0a)) return 0;
+        pos-=0x20;
+    }
+    return 1;
+}
+static unsigned read_points(const GalagaFrame *f) {
+    unsigned score=0;
+    for(int i=5;i>=0;--i) { const unsigned tile=f->tiles[0x3f8+i]; score=score*10+(tile<10?tile:0); }
+    return score;
+}
+static void challenge_result(const GalagaFrame *f) {
+    if(f->stage!=3 && f->stage!=7) return;
+    const unsigned round=(f->stage-3)/4,bit=1u<<round;
+    if(!text_at(f,0x0310,"NUMBER OF HITS") || f->tiles[0x0110]>9) return;
+    const unsigned points=read_points(f);
+    if(!(score_armed&bit)) {
+        const unsigned a=f->tiles[0x0110], b=f->tiles[0x00f0];
+        hit_count[round]=b<=9?a*10+b:a;
+        score_armed|=bit;
+        score_base[round]=points;
+    }
+    if(!(bonus_mask&bit) && text_at(f,0x02b3,"BONUS") && points>score_base[round]) {
+        const unsigned gain=points-score_base[round];
+        printf("Stage %u results: %u hits, %u bonus points\n",f->stage,hit_count[round],gain);
+        if(hit_count[round]==0 || hit_count[round]>=40 || gain!=hit_count[round]*100) ++violations;
+        bonus_mask|=bit;
+    }
+}
+static int tick(const GalagaFrame *f,void *unused) {
+    (void)unused;
+    unsigned keys=f->number==180?GALAGA_START:0;
+    if(f->game_state==GALAGA_PLAYING) {
+        if(f->stage>reached) { reached=f->stage; printf("stage=%u frame=%llu hits=%u shots=%u lives=%u\n",reached,(unsigned long long)f->number,f->hits,f->shots,f->reserves);fflush(stdout); }
+        challenge_result(f);
+        if(reached>=9) return 0;
+        if(f->number>300) keys|=GALAGA_AUTO_FIRE;
+        const int ship=slot_x(f,0x62);
+        const int ship_y=slot_y(f,0x62);
+        int direction=0,best=-999999;
+        for(int dir=-1;dir<=1;++dir) {
+            const int nx=clip(ship+dir*22,8,210);
+            int score=-16000;
+            for(unsigned i=0;i<0x60;i+=2) {
+                if(!(f->ship_mask&(UINT64_C(1)<<(i/2)))) continue;
+                const int x=slot_x(f,i),y=slot_y(f,i);
+                if(y<0||y>234||x<0||x>222) continue;
+                const int vx=clip(x-old_x[i/2],-4,4);
+                const int tx=clip(x+vx*(245-y)/9,7,215);
+                int value=500-abs(nx-tx)*9+y;
+                if(value>score) score=value;
+            }
+            for(unsigned i=0x68;i<=0x76;i+=2) {
+                if(!f->positions[i]||(f->attributes[i+1]&2))continue;
+                const int y=slot_y(f,i),x=slot_x(f,i),vx=clip(x-old_x[i/2],-3,3);
+                if(y<100||y>ship_y+8)continue;
+                const int impact=clip(x+vx*(ship_y-y)/4,-10,240);
+                const int close=abs(nx-impact);
+                if(close<18) score-=(18-close)*(y>212?105:50);
+            }
+            for(unsigned i=0;i<0x60;i+=2) {
+                if(!(f->ship_mask&(UINT64_C(1)<<(i/2))))continue;
+                const int y=slot_y(f,i),x=slot_x(f,i),vx=clip(x-old_x[i/2],-5,5);
+                if(y<175||y>ship_y+12)continue;
+                const int near=abs(nx-clip(x+vx*(ship_y-y)/5,-10,240));
+                if(near<22)score-=(22-near)*(y>217?105:42);
+            }
+            if(nx<13||nx>205) score-=24;
+            if(dir==last_sign)score+=5;
+            if(dir==0)score+=3;
+            if(score>best) {best=score;direction=dir;}
+        }
+        last_sign=direction;
+        if(direction<0)keys|=GALAGA_LEFT;
+        else if(direction>0)keys|=GALAGA_RIGHT;
+        active=1;
+    } else if(active) {
+        printf("game over; highest stage=%u at frame %llu\n",reached,(unsigned long long)f->number);
+        return 0;
+    }
+    for(unsigned i=0;i<128;i+=2)old_x[i/2]=slot_x(f,i);
+    galaga_set_input(keys);
+    return f->number<40000;
+}
+int main(void) {
+    galaga_run(tick,NULL);
+    if(reached<9 || bonus_mask!=3 || violations) {
+        fprintf(stderr,"Playthrough failed: stage=%u bonus mask=%u invalid bonus results=%u\n",reached,bonus_mask,violations);
+        return 1;
+    }
+    puts("ARCADE PLAYTHROUGH PASS: ordinary movement and fire reached Stage 9 and cleared two bonus rounds");
+    return 0;
+}

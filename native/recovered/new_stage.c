@@ -50,7 +50,9 @@ void stg_bombr_setparms(void)
 
     A = plyr_actv.stg_ct;
 
-    while (A > 0x1B)
+    // The cabinet branches only when A < 27; stage 27 already wraps to 23.
+    if (!A) A=1; // Stage zero is not a valid table row.
+    while (A >= 0x1B)
     {
         A -= 4;
     }
@@ -71,19 +73,10 @@ void stg_bombr_setparms(void)
         ds_new_stage_parms[L * 2 + 1] = A & 0x0F;
     }
 
-    // set ds_new_stage_parms[0x05]
-    A = plyr_actv.stg_ct;
-    if (A < 3)
-    {
-        A = 0x00;
-    }
-    else if (A == (plyr_actv.stg_ct| 0x0FC))
-    {
-        A = 0x0A;
-    }
-
-    // number of remaining aliens for enable clone-attack
-    ds_new_stage_parms[5 * 2] = A;
+    // Clone-attack threshold: zero on stages 1, 2 and every challenge
+    // stage (the cabinet's OR 0xFC followed by INC wraps to zero there).
+    A=plyr_actv.stg_ct;
+    ds_new_stage_parms[0x0A]=A<3 || (A&3)==3?0:0x0A;
 
     // start values for bomber-type enable attack counters
     b_92C0_0[0] = 0x16;

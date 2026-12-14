@@ -23,5 +23,11 @@ int main(void) {
     score(140000);gctl_supv_score();
     CHECK(plyr_actv.fghtrs_resv==4 && plyr_actv.mcfg_bonus==21);
     CHECK(m_tile_ram[0x3f2]==1 && m_tile_ram[0x3f1]==4);
+    b_bugs_actv_nbr=39;
+    CHECK(gctl_bmbr_enbl_tmrs_set(7,0)==0x07);
+    b_bugs_actv_nbr=40;
+    CHECK(gctl_bmbr_enbl_tmrs_set(7,0)==0x06);
+    CHECK(gctl_bmbr_enbl_tmrs_set(0,8)==0x04);
+    CHECK(gctl_bmbr_enbl_tmrs_set(2,8)==0x3a);
     puts("ORIGINAL SCORING PASS: carry, high score, bonus fighters and repeated-threshold suppression");return 0;
 }

@@ -8,4 +8,6 @@ extern const uint8_t galaga_character_colors[256], galaga_sprite_colors[256];
 extern const uint8_t galaga_characters[4096], galaga_sprites[8192];
 void galaga_draw(const GalagaFrame *frame, uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT]);
 void galaga_mix_audio(int16_t *samples, size_t count);
+/* count is sample frames, each with an interleaved left and right value. */
+void galaga_mix_stereo(const GalagaFrame *,int16_t *samples,size_t count,int original);
 #endif

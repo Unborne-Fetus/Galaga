@@ -13,9 +13,9 @@
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div></div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
-<p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
+<p><kbd>Enter</kbd> start · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
 </main>
 <script>
@@ -94,6 +94,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     style.textContent=original?'Use voxel arcade':'Use original pixels';
   },
   galagaPlaying(active){playing=active;},
+  galagaShowAudio(classic){document.querySelector('#pause-audio').textContent=classic?'Use remastered audio':'Use original audio';},
   galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';},
   onRuntimeInitialized(){statusLabel.textContent='Ready to play.';play.disabled=false;},
   onAbort(){statusLabel.textContent='The game could not start. Reload to try again.';play.disabled=true;}
@@ -158,13 +159,14 @@ resume.addEventListener('click',togglePause);
 document.querySelector('#pause-view').addEventListener('click',switchView);
 pauseMute.addEventListener('click',()=>pulse(256));
 document.querySelector('#pause-style').addEventListener('click',()=>pulse(8192));
+document.querySelector('#pause-audio').addEventListener('click',()=>pulse(16384));
 document.querySelector('#camera').addEventListener('click',()=>{if(running){switchView();canvas.focus();}});
 window.addEventListener('keydown',event=>{
   if(running&&['Escape','KeyP'].includes(event.code)&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
     event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)togglePause();return;
   }
-  if(running&&pauseMenu.hidden&&event.target===canvas&&event.code==='F2'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-    event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)pulse(8192);return;
+  if(running&&pauseMenu.hidden&&event.target===canvas&&['F2','F3'].includes(event.code)&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+    event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)pulse(event.code==='F2'?8192:16384);return;
   }
   if(!pauseMenu.hidden){
     if(event.code==='Tab'){
