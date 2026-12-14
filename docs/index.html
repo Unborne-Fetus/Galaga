@@ -284,7 +284,8 @@ function startCabinet(mask=8){
   }
   requestAnimationFrame(startWhenReady);
 }
-canvas.addEventListener('pointerdown',event=>{
+// A canvas click follows touch release, when mobile browsers grant audio activation.
+canvas.addEventListener('click',event=>{
   if(!runtimeReady||running||event.button!==0)return;
   event.preventDefault();startCabinet();
 });
