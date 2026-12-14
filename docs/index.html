@@ -307,11 +307,24 @@ function requestStart(mask=8){
   if(running&&Module._galaga_get_frame()>=180){pendingStart=0;pulse(mask);}
   else pendingStart=mask;
 }
-canvas.addEventListener('click',event=>{
-  if(event.button!==0)return;
+let lastTouchStart=-Infinity;
+function tapCabinet(event){
   resumeCabinetAudio();
   if(playing||scoreVisible||!pauseMenu.hidden)return;
-  event.preventDefault();requestStart();
+  if(event.cancelable)event.preventDefault();
+  requestStart();
+}
+canvas.addEventListener('pointerup',event=>{
+  if(event.pointerType!=='touch'||!event.isPrimary||!event.isTrusted)return;
+  lastTouchStart=performance.now();tapCabinet(event);
+},{capture:true,passive:false});
+if(!window.PointerEvent)canvas.addEventListener('touchend',event=>{
+  if(!event.isTrusted||event.touches.length)return;
+  lastTouchStart=performance.now();tapCabinet(event);
+},{capture:true,passive:false});
+canvas.addEventListener('click',event=>{
+  if(event.button!==0||performance.now()-lastTouchStart<500)return;
+  tapCabinet(event);
 });
 for(const button of document.querySelectorAll('[data-key]')){
   const key=Number(button.dataset.key);
