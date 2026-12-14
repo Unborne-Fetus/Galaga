@@ -505,28 +505,41 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int has_ship=frame->positions[0x62] &&
         !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
     if(has_ship) {
-        const int fire=frame->number<v->flash;
-        const float kick=fire?2.0f:0.f;
-        // Low-profile fairing: a broad white plate and flush red inlays.
-        // Keep the barrel and its small front face below the open canopy.
-        panel_quad(v,(Vec){86.f,273.f,2.5f},(Vec){97.f,247.f,2.5f},
-                     (Vec){127.f,247.f,2.5f},(Vec){138.f,273.f,2.5f},0xff8998b5);
-        panel_quad(v,(Vec){89.f,270.f,2.75f},(Vec){99.f,248.f,2.75f},
-                     (Vec){125.f,248.f,2.75f},(Vec){135.f,270.f,2.75f},0xffeeeefd);
-        panel_quad(v,(Vec){91.f,268.f,2.85f},(Vec){96.8f,255.4f,2.85f},
-                     (Vec){100.f,255.4f,2.85f},(Vec){95.f,268.f,2.85f},0xffe5223a);
-        panel_quad(v,(Vec){129.f,268.f,2.85f},(Vec){124.f,255.4f,2.85f},
-                     (Vec){127.2f,255.4f,2.85f},(Vec){133.f,268.f,2.85f},0xffe5223a);
-        panel_quad(v,(Vec){100.f,254.f+kick,3.f},(Vec){103.f,214.f+kick,3.f},
-                     (Vec){121.f,214.f+kick,3.f},(Vec){124.f,254.f+kick,3.f},0xffa7b5ce);
-        panel_quad(v,(Vec){102.7f,253.2f+kick,3.15f},(Vec){105.3f,215.f+kick,3.15f},
-                     (Vec){118.7f,215.f+kick,3.15f},(Vec){121.3f,253.2f+kick,3.15f},0xfff4f4ff);
-        panel_quad(v,(Vec){108.7f,240.f+kick,3.28f},(Vec){109.7f,219.f+kick,3.28f},
-                     (Vec){114.3f,219.f+kick,3.28f},(Vec){115.3f,240.f+kick,3.28f},0xffdf243b);
-        box(v,102.5f,210.f+kick,3.4f,19.f,6.f,.65f,0xffd9e2f8,ALL);
-        box(v,104.f,214.3f+kick,3.5f,16.f,1.5f,.22f,0xffff303c,ALL);
-        box(v,107.5f,210.1f+kick,3.55f,9.f,2.1f,.25f,fire?0xffffe8bd:0xff192238,ALL);
-        if(fire) box(v,109.f,206.8f+kick,3.6f,6.f,3.3f,.6f,0xfffff4d4,ALL);
+        // Flat artwork on a single plane: clipped shoulders and a squared
+        // nose, with red painted cheeks. No extrusion, bevels or raised trim.
+        const float z=3.f;
+        const uint32_t armor=0xffe9efff, red=0xffe52840;
+        panel_quad(v,(Vec){101.f,273.f,z},(Vec){95.f,266.f,z},
+                     (Vec){129.f,266.f,z},(Vec){123.f,273.f,z},armor);
+        panel_quad(v,(Vec){95.f,266.f,z},(Vec){95.f,252.f,z},
+                     (Vec){101.5f,247.f,z},(Vec){100.7f,266.f,z},red);
+        panel_quad(v,(Vec){100.7f,266.f,z},(Vec){101.5f,247.f,z},
+                     (Vec){122.5f,247.f,z},(Vec){123.3f,266.f,z},armor);
+        panel_quad(v,(Vec){123.3f,266.f,z},(Vec){122.5f,247.f,z},
+                     (Vec){129.f,252.f,z},(Vec){129.f,266.f,z},red);
+        panel_quad(v,(Vec){106.f,247.f,z},(Vec){106.7f,230.f,z},
+                     (Vec){117.3f,230.f,z},(Vec){118.f,247.f,z},armor);
+        panel_quad(v,(Vec){104.f,230.f,z},(Vec){104.35f,226.f,z},
+                     (Vec){119.65f,226.f,z},(Vec){120.f,230.f,z},armor);
+        panel_quad(v,(Vec){104.35f,226.f,z},(Vec){104.96f,219.f,z},
+                     (Vec){107.3f,219.f,z},(Vec){107.3f,226.f,z},armor);
+        panel_quad(v,(Vec){116.7f,226.f,z},(Vec){116.7f,219.f,z},
+                     (Vec){119.04f,219.f,z},(Vec){119.65f,226.f,z},armor);
+        // Three painted marks echo the reference without adding relief.
+        for(int i=0;i<7;++i) {
+            static const float marks[]={107.3f,108.6f,109.6f,111.5f,112.5f,114.4f,115.4f,116.7f};
+            panel_quad(v,(Vec){marks[i],226.f,z},(Vec){marks[i],219.f,z},
+                         (Vec){marks[i+1],219.f,z},(Vec){marks[i+1],226.f,z},
+                         i%2==1 ? 0xff818ca7 : armor);
+        }
+        panel_quad(v,(Vec){104.96f,219.f,z},(Vec){105.4f,214.f,z},
+                     (Vec){118.6f,214.f,z},(Vec){119.04f,219.f,z},armor);
+        panel_quad(v,(Vec){105.4f,214.f,z},(Vec){106.9f,211.f,z},
+                     (Vec){117.1f,211.f,z},(Vec){118.6f,214.f,z},red);
+        if(frame->number<v->flash) {
+            panel_quad(v,(Vec){109.f,210.5f,z},(Vec){110.6f,206.f,z},
+                         (Vec){113.4f,206.f,z},(Vec){115.f,210.5f,z},0xffffefbf);
+        }
         ++v->stats.cockpit_mounts;
     }
     // Compact center radar with no opaque fascia beside it.
