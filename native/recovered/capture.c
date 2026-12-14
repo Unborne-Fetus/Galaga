@@ -1,4 +1,4 @@
-/* Native host integration for the recovered one-player capture routines.
+/* Native host integration for the recovered capture routines.
  * The retreat and dock paths are an approximation; core rules and sprite
  * register positions follow the original gg1-3 / gg1-2_fx routines. */
 #include "capture.h"
@@ -8,6 +8,7 @@ static uint8 boss_slot=SLOT_NONE, motion_slot=SLOT_NONE, state;
 static int destination_x, start_x, start_y, link_start_y, beam_length;
 static int span, frame, spin;
 static uint8 carried_sprite=SLOT_NONE;
+static uint8 suspended_carriers[2]={SLOT_NONE,SLOT_NONE};
 
 static int y_at(unsigned slot) {
     return mrw_sprite.posn[slot].b1+256*(mrw_sprite.ctrl[slot].b1&1);
@@ -52,9 +53,31 @@ void capture_reset(void) {
     }
     finish_capture();
 }
+void capture_new_game(void) {
+    suspended_carriers[0]=suspended_carriers[1]=SLOT_NONE;
+    capture_reset();
+}
+void capture_suspend(void) {
+    suspended_carriers[plyr_actv.plyr_nbr&1]=
+        state==CAP_HELD && plyr_actv.fghtrs_resv!=SLOT_NONE?boss_slot:SLOT_NONE;
+    // The held fighter is reconstructed from its owner, not a normal enemy rack entry.
+    capture_reset();
+}
+void capture_resume(void) {
+    const unsigned p=plyr_actv.plyr_nbr&1;
+    const uint8 boss=suspended_carriers[p];
+    suspended_carriers[p]=SLOT_NONE;
+    if(boss>=0x60 || sprt_mctl_objs[boss].state!=STAND_BY) return;
+    capture_on_launch(boss);
+    state=CAP_HELD;
+    motion_slot=SLOT_NONE;
+    carried_sprite=(uint8)(boss&7);
+    frame=121; // do not replay or clear the original capture announcement
+    sprt_mctl_objs[carried_sprite].state=STAND_BY;
+}
 int capture_can_launch(void) {
     return state==CAP_FREE && !plyr_actv.dblfghtr && glbls9200.game_state==IN_GAME_MODE &&
-           !gctl_is_two_player() && glbls9200.glbl_enemy_enbl && controls_on();
+           glbls9200.glbl_enemy_enbl && controls_on();
 }
 void capture_on_launch(uint8 boss) {
     boss_slot=boss;
@@ -187,7 +210,7 @@ void capture_tick(void) {
             motion_slot=SLOT_NONE;
             if(state==CAP_CARRY) {
                 sprt_mctl_objs[carried_sprite].state=STAND_BY;
-                glbls9200.restart_stage=1;
+                glbls9200.restart_stage=GALAGA_RESTART_CAPTURED;
                 state=CAP_HELD;
                 frame=0;
                 j_string_out_pe(1,(uint16)-1,0x0A); // FIGHTER CAPTURED
@@ -196,7 +219,9 @@ void capture_tick(void) {
         break;
     }
     case CAP_HELD:
-        put_held(mrw_sprite.posn[boss_slot].b0,y_at(boss_slot));
+        if(mrw_sprite.posn[boss_slot].b0)
+            put_held(mrw_sprite.posn[boss_slot].b0,y_at(boss_slot));
+        else mrw_sprite.posn[carried_sprite].b0=0;
         if(frame==120) for(int i=0;i<16;++i) m_tile_ram[0x02f1-i*32]=0x24;
         break;
     case CAP_RESCUE:

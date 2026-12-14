@@ -14,4 +14,8 @@ void capture_on_hit(uint8 target,int shot,int flying);
 void capture_update_pair(void);
 void capture_frame(unsigned *state,unsigned *boss,unsigned *length);
 int gctl_is_two_player(void);
+void capture_new_game(void);
+void capture_suspend(void);
+void capture_resume(void);
+enum { GALAGA_RESTART_DESTROYED=1, GALAGA_RESTART_CAPTURED=2 };
 #endif

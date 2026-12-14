@@ -1,4 +1,5 @@
 #include "galaga_voxel.h"
+#include "../recovered/capture.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,7 @@ struct GalagaVoxel {
     float pivot_x,pivot_y,cos_bank,sin_bank,cos_pitch,sin_pitch,cos_turn,sin_turn;
     float scale, cx, cy, focal, pilot, aim, camera_x, actor_y, actor_z;
     uint64_t flash;
-    unsigned last_shots;
+    unsigned last_shots, last_player, last_game_state;
     uint64_t last,blasts;
     unsigned emitted;
     int started;
@@ -340,9 +341,11 @@ static void streak_step(GalagaVoxel *v,const GalagaFrame *f) {
 }
 void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     if(v->started && v->last==f->number) return;
-    if(!v->started || f->number<v->last) {
+    const int new_scene=!v->started || f->number<v->last ||
+        f->game_state!=v->last_game_state || (f->two_player && f->player!=v->last_player);
+    if(new_scene) {
         v->camera_x=112.f; v->emitted=0; v->blasts=0;
-        v->last_shots=0; v->flash=0; memset(v->motion,0,sizeof(v->motion));
+        v->last_shots=f->shots; v->flash=0; memset(v->motion,0,sizeof(v->motion));
         memset(v->streaks,0,sizeof(v->streaks));
     }
     unsigned ship=f->positions[0x62];
@@ -350,6 +353,7 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     v->camera_x+=.30f*(target-v->camera_x);
     if(f->shots>v->last_shots) v->flash=f->number+5;
     v->last_shots=f->shots;
+    v->last_player=f->player; v->last_game_state=f->game_state;
     v->started=1; v->last=f->number;
     uint64_t new_blasts=f->blast_mask&~v->blasts;
     v->blasts=f->blast_mask;
@@ -508,7 +512,11 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         ++v->stats.radar_contacts;
     }
     const float own=91.f+v->aim*(40.f/224);
-    if(frame->dual_fighter) box(v,own+2.6f,280.5f,5.4f,1.35f,1.3f,.6f,0xffece8b7,ALL);
+    if(frame->dual_fighter) {
+        const float second=own+15.f*(40.f/224);
+        box(v,second-1.f,281.f,5.2f,2.f,.75f,.6f,0xffece8b7,ALL);
+        box(v,second-.45f,280.2f,5.3f,.9f,1.8f,.6f,0xffece8b7,ALL);
+    }
     box(v,own-1.f,281.f,5.2f,2.f,.75f,.6f,0xffece8b7,ALL);
     box(v,own-.45f,280.2f,5.3f,.9f,1.8f,.6f,0xffece8b7,ALL);
     if(frame->number<v->flash) {
@@ -652,14 +660,21 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     v->view=pilot?COCKPIT:ARCADE;
     render_particles(v,f->number);
     if(pilot) {
-        // Bracket the actual forward path without moving the game's projectiles.
+        // The second ship fires on its own arcade lane, not at the first
+        // ship's reticle. Recenter the brackets without moving any shots.
         v->view=COCKPIT_ACTOR;
         v->actor_y=132.f;v->actor_z=lane_height(v->actor_y);
         const Motion still={0};set_pose(v,&still,v->aim,v->actor_y);
-        for(int side=-1;side<=1;side+=2) {
-            float x=v->aim+side*6.f;
-            for(int j=0;j<3;++j) box(v,x,131.f+j,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
-            box(v,x-side,132.f,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
+        const unsigned active_fighter=ship>=16 && ship<=238 &&
+            !(f->blast_mask&(UINT64_C(1)<<(0x62/2))) &&
+            f->capture_stage!=CAP_PULL;
+        if(active_fighter) for(unsigned lane=0;lane<=f->dual_fighter;++lane) {
+            const float center=v->aim+lane*15.f;
+            for(int side=-1;side<=1;side+=2) {
+                float x=center+side*6.f;
+                for(int j=0;j<3;++j) box(v,x,131.f+j,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
+                box(v,x-side,132.f,1.f,1.f,1.f,1.f,0xff61afaf,ALL);
+            }
         }
     }
     // The cabinet's text and life icons stay readable in both modes.

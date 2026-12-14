@@ -769,7 +769,7 @@ static void hitd_fghtr_hit(uint8 oldSx, uint8 fghtr_obj_offs, uint8 no_restart_s
 
     if (0 == no_restart_stg) // stage must restart if not docked fighters
     {
-        glbls9200.restart_stage = 1;
+        glbls9200.restart_stage = GALAGA_RESTART_DESTROYED;
         // ret
     }
     // else ... ret  nz

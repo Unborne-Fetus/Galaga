@@ -209,7 +209,7 @@ void g_init(void) // j_Game_init
 ;;-----------------------------------------------------------------------------*/
 int g_main(void)
 {
-    capture_reset();
+    capture_new_game();
     sfr_A007 = 0; // flip_screen_port (not_flipped) ...unimplemented in MAME?
     glbls9200.flip_screen = 0; // not_flipped
 
@@ -614,6 +614,8 @@ static int gctl_plyr_terminate(void)
 {
     if ( plyr_actv.fghtrs_resv-- == 0 ) // jp   nz,j_0579_terminate
     {
+        // A carried fighter belongs to the eliminated player, never to P2.
+        capture_reset();
         // ... handle game-over Results, Shots Fired etc.
         // if not 2 player OR suspended player has 0 reserve fighter then halt.
 
@@ -697,15 +699,9 @@ static int gctl_plyr_terminate(void)
            g_halt(); // jp   z,end_game_halt ... only place to reference this symbol
            return 1; // gctl_stg_restart_hdlr < gctl_supv_stage < gctl_game_runner < g_main < sim_run
        }
-       else if (glbls9200.restart_stage != 1)
-       {
-            //    jr   nz,_plyr_chg
-            //    jp   _respawn_plyrup
-            plyr_chg(); // jr   nz,_plyr_chg
-            return 0;
-        }
-        // else
-        //    _terminate_active_plyr()
+       // The current player is out of ships; let the remaining player continue.
+       plyr_chg();
+       return 0;
     }
 
 
@@ -723,7 +719,7 @@ static int gctl_plyr_terminate(void)
         return 0; // gctl_stg_restart_hdlr < gctl_supv_stage < gctl_game_runner
     }
     else if ( 0xFF == plyr_susp.fghtrs_resv  // 0xff when .resv_fghtrs exhausted
-              || glbls9200.restart_stage != 1 )
+              || glbls9200.restart_stage != GALAGA_RESTART_DESTROYED )
     {
         // allow actv plyr respawn if susp plyr fighters depleted, or on capture event
         plyr_respawn_plyrup(); // jp   ..,_respawn_plyrup ... "Player X" text + _respawn_wait
@@ -767,7 +763,9 @@ static void plyr_chg(void)
     // exchange player data
     plyr_actv.snd_flag = b_9AA0[0];
     plyr_actv.plyr_swap_tmr = ds4_game_tmrs[2];
+    capture_suspend();
     c_player_active_switch();
+    capture_resume();
     stg_bombr_setparms(); // new stage setup
     b_9AA0[0] = plyr_actv.snd_flag;
     ds4_game_tmrs[2] = plyr_actv.plyr_swap_tmr;

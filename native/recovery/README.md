@@ -105,11 +105,13 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   complete arcade initials-table behavior has not been independently verified.
 - The one-player tractor beam, rescue, and paired fighter are playable and have
   ordinary-input regressions; their movement and exact arcade timing still
-  need independent cabinet comparisons. Two-player capture is not enabled.
+  need independent cabinet comparisons.
 - Recover the special-squad selection and flight tokens (flash, split, return)
   using the original stage parameters and ROM tables. Regression play reaches
   Stage 4 and sees both transient clones join the leader.
 - Local alternating two-player turns preserve each player's own formation,
+  Captured fighters now stay with their owner across turns and can be rescued
+  when that player returns. Being captured does not itself switch players.
   task state and spare fighters. Both players share upright cabinet controls.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.
