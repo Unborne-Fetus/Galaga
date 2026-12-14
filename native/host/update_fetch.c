@@ -87,10 +87,32 @@ static int worker(void *unused) {
     free(data);SDL_AtomicSet(&status,result);return 0;
 }
 void galaga_update_start(void) {
-    if(SDL_AtomicGet(&status)==UPDATE_CHECKING)return;
+    if(SDL_AtomicGet(&status)==UPDATE_CHECKING||SDL_AtomicGet(&status)==UPDATE_DOWNLOADING)return;
     SDL_AtomicSet(&status,UPDATE_CHECKING);
     SDL_Thread *thread=SDL_CreateThread(worker,"galaga-update",NULL);
     if(thread)SDL_DetachThread(thread);else SDL_AtomicSet(&status,UPDATE_ERROR);
 }
 enum GalagaUpdate galaga_update_status(void) {return (enum GalagaUpdate)SDL_AtomicGet(&status);}
 const char *galaga_update_tag(void) {return pending_tag;}
+
+#if defined(_WIN32) && !defined(GALAGA_UPDATE_MOCK)
+static int download_worker(void *unused) {
+    (void)unused;
+    const int ready=galaga_windows_stage(pending_tag);
+    SDL_AtomicSet(&status,ready?UPDATE_READY:UPDATE_INSTALL_ERROR);
+    return 0;
+}
+void galaga_update_download(void) {
+    if(!SDL_AtomicCAS(&status,UPDATE_AVAILABLE,UPDATE_DOWNLOADING) &&
+       !SDL_AtomicCAS(&status,UPDATE_INSTALL_ERROR,UPDATE_DOWNLOADING))return;
+    SDL_Thread *thread=SDL_CreateThread(download_worker,"galaga-download",NULL);
+    if(thread)SDL_DetachThread(thread);else SDL_AtomicSet(&status,UPDATE_INSTALL_ERROR);
+}
+int galaga_update_install(void) {
+    if(galaga_update_status()!=UPDATE_READY)return 0;
+    if(galaga_windows_apply())return 1;
+    galaga_windows_discard();
+    SDL_AtomicSet(&status,UPDATE_INSTALL_ERROR);
+    return 0;
+}
+#endif

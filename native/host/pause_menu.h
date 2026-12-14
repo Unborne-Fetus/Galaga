@@ -109,8 +109,17 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
     const PauseInk cyan={0x00deff,0x136f90,0x10485e};
     pause_text(&m,"PAUSED",pause_text_x("PAUSED",x,width,2*u),y+9*u,2*u,1.7f*u,1.5f*u,red);
     pause_solid(&m,x+12*u,y+28*u,width-24*u,u,1.4f*u,1.2f*u,0xff3134,0x991c27,0x681321);
+    const char *update_option="CHECK FOR UPDATES";
+#ifdef _WIN32
+    if(update==UPDATE_AVAILABLE)update_option="DOWNLOAD UPDATE";
+    if(update==UPDATE_INSTALL_ERROR)update_option="RETRY DOWNLOAD";
+    if(update==UPDATE_DOWNLOADING)update_option="DOWNLOADING";
+    if(update==UPDATE_READY)update_option="RESTART TO UPDATE";
+#else
+    if(update==UPDATE_AVAILABLE)update_option="DOWNLOAD UPDATE ZIP";
+#endif
     const char *options[]={"RESUME",cockpit?"ARCADE VIEW":"COCKPIT VIEW",
-                          muted?"UNMUTE":"MUTE",update==UPDATE_AVAILABLE?"OPEN RELEASE PAGE":"CHECK FOR UPDATES",
+                          muted?"UNMUTE":"MUTE",update_option,
                           original?"USE VOXEL ARCADE":"USE ORIGINAL PIXELS",
                           classic_audio?"USE REMASTER AUDIO":"USE ORIGINAL AUDIO","LOCAL TOP SCORES","QUIT"};
     for(int i=0;i<8;++i) {
@@ -121,7 +130,7 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
         }
         pause_text(&m,options[i],x+24*u,row,u,1.15f*u,1.05f*u,i==selection?yellow:white);
     }
-    const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC BUILD","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED"};
+    const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC BUILD","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED","DOWNLOADING AND VERIFYING","READY TO RESTART","UPDATE FAILED TRY AGAIN"};
     const char *message=messages[update];
     pause_text(&m,message,pause_text_x(message,x,width,u),y+145*u,u,1.15f*u,1.05f*u,cyan);
     pause_flush(&m);

@@ -96,7 +96,9 @@ def main():
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.evaluate("""() => {
           const actual=window.fetch;
-          window.fetch=(url,params)=>String(url).includes('api.github.com/repos/Unborne-Fetus/Galaga/releases')
+          window.fetch=(url,params)=>String(url)==='galaga-build.json'&&window.deployedUpdate
+            ?Promise.resolve(new Response(JSON.stringify(window.deployedUpdate),{status:200}))
+            :String(url).includes('api.github.com/repos/Unborne-Fetus/Galaga/releases')
             ?new Promise((resolve,reject)=>{window.finishCheck=(reply)=>reply
               ?resolve(new Response(JSON.stringify(reply),{status:200})):reject(new TypeError('offline'));})
             :actual(url,params);
@@ -105,19 +107,32 @@ def main():
         status=page.locator('#update-status')
         check.click()
         assert status.text_content()=='Checking for updates…'
+        page.wait_for_function("typeof window.finishCheck === 'function'")
         page.evaluate("""window.finishCheck([{tag_name:'v99.0.0'},
           {tag_name:'native-v90.0.0',draft:true},{tag_name:'native-v42.0.1-rc.10'}])""")
         page.get_by_text('Update available: v42.0.1-rc.10').wait_for()
-        assert page.get_by_role('link',name='Open release page').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v42.0.1-rc.10'
+        assert page.get_by_role('link',name='Download update ZIP').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases/download/native-v42.0.1-rc.10/Galaga-Native-Web.zip'
+        page.evaluate('window.finishCheck=null')
         check.click()
+        page.wait_for_function("typeof window.finishCheck === 'function'")
         page.evaluate("window.finishCheck([{tag_name:'native-v0.0.1'}])")
         page.get_by_text('No newer public release.').wait_for()
+        page.evaluate('window.finishCheck=null')
         check.click()
+        page.wait_for_function("typeof window.finishCheck === 'function'")
         page.evaluate("window.finishCheck([{tag_name:'v99.0.0'}])")
         page.get_by_text('No public release found.').wait_for()
+        page.evaluate('window.finishCheck=null')
         check.click()
+        page.wait_for_function("typeof window.finishCheck === 'function'")
         page.evaluate("window.finishCheck(null)")
         page.get_by_text('Could not check for updates. Try again.').wait_for()
+        page.evaluate("window.deployedUpdate={version:'42.0.3',build:'a'.repeat(64)}")
+        check.click()
+        page.get_by_text('Update ready. Restart the game to install it.').wait_for()
+        restart=page.get_by_role('link',name='Restart to update',exact=True)
+        assert restart.get_attribute('href').endswith('galaga-build='+'a'*64)
+        assert restart.get_attribute('target') is None
         page.get_by_role('button',name='Resume',exact=True).click()
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
         page.get_by_role('dialog',name='Paused').wait_for(state='hidden')

@@ -16,6 +16,9 @@
 #include <emscripten/html5.h>
 #endif
 
+#ifdef _WIN32
+static int installing_update;
+#endif
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
@@ -410,11 +413,19 @@ static int activate_menu(void) {
     case 1: toggle_view();break;
     case 2: toggle_mute();break;
     case 3:
+#ifdef _WIN32
+        if(galaga_update_status()==UPDATE_READY) {
+            if(galaga_update_install()) { installing_update=1; return 0; }
+        } else if(galaga_update_status()==UPDATE_AVAILABLE || galaga_update_status()==UPDATE_INSTALL_ERROR) {
+            galaga_update_download();
+        } else if(galaga_update_status()!=UPDATE_DOWNLOADING) galaga_update_start();
+#else
         if(galaga_update_status()==UPDATE_AVAILABLE) {
-            char url[sizeof GALAGA_RELEASES_URL+GALAGA_TAG_CAP+8];
-            snprintf(url,sizeof url,"%s/tag/%s",GALAGA_RELEASES_URL,galaga_update_tag());
-            if(SDL_OpenURL(url)<0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga updates",url,window);
+            char url[sizeof GALAGA_RELEASES_URL+GALAGA_TAG_CAP+50];
+            snprintf(url,sizeof url,"%s/download/%s/Galaga-Native-Linux.zip",GALAGA_RELEASES_URL,galaga_update_tag());
+            if(SDL_OpenURL(url)<0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga update download",url,window);
         } else galaga_update_start();
+#endif
         break;
     case 4: toggle_pixels();break;
     case 5: toggle_audio();break;
@@ -675,6 +686,9 @@ int main(int argc,char **argv) {
     galaga_run(tick,0);
     save_profile();
     save_scoreboard(last_seen_board_revision);
+#ifdef _WIN32
+    if(!installing_update && galaga_update_status()==UPDATE_READY)galaga_windows_discard();
+#endif
 #ifndef __EMSCRIPTEN__
     if(pad) SDL_GameControllerClose(pad);
     if(smoke_pad_index>=0) SDL_JoystickDetachVirtual(smoke_pad_index);

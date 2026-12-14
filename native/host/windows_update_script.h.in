@@ -1,0 +1,2 @@
+static const char galaga_windows_update_script[] =
+"@GALAGA_UPDATE_SCRIPT@";

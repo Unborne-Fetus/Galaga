@@ -36,7 +36,7 @@
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="pause-scores" type="button">Local top scores</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Open release page</a></div></div><button type="button" id="score-view" hidden>Close scores</button></div>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="pause-scores" type="button">Local top scores</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Download update ZIP</a></div></div><button type="button" id="score-view" hidden>Close scores</button></div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button><button id="global-scores" type="button">Global scores</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>F4</kbd> scores · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
@@ -72,6 +72,20 @@ checkUpdate.addEventListener('click',async()=>{
   updateStatus.textContent='Checking for updates…';
   checkUpdate.disabled=true;openUpdate.hidden=true;openUpdate.removeAttribute('href');
   try {
+    const local=await fetch('galaga-build.json',{cache:'no-store',signal:AbortSignal.timeout(4000)}).catch(()=>null);
+    if(local?.ok){
+      const latest=await local.json().catch(()=>null);
+      const version=releaseVersion(latest?.version||'');
+      if(version&&installedVersion&&/^[a-f0-9]{64}$/.test(latest.build)&&
+          latest.build!==buildToken&&compareVersion(version,installedVersion)>0){
+        updateStatus.textContent='Update ready. Restart the game to install it.';
+        openUpdate.textContent='Restart to update';
+        const page=new URL(location.href);
+        page.searchParams.set('galaga-build',latest.build);
+        openUpdate.href=page.href;openUpdate.removeAttribute('target');openUpdate.hidden=false;
+        return;
+      }
+    }
     const response=await fetch('https://api.github.com/repos/Unborne-Fetus/Galaga/releases?per_page=30',{
       cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw new Error('Release check failed');
@@ -88,7 +102,10 @@ checkUpdate.addEventListener('click',async()=>{
     if(!installedVersion){updateStatus.textContent='Could not identify this build’s version.';return;}
     if(compareVersion(best,installedVersion)>0){
       updateStatus.textContent='Update available: '+tag.slice(7);
-      openUpdate.href=releaseRoot+'/tag/'+encodeURIComponent(tag);openUpdate.hidden=false;
+      openUpdate.textContent='Download update ZIP';
+      openUpdate.target='_blank';
+      openUpdate.href=releaseRoot+'/download/'+encodeURIComponent(tag)+'/Galaga-Native-Web.zip';
+      openUpdate.hidden=false;
     } else updateStatus.textContent='No newer public release.';
   } catch {
     updateStatus.textContent='Could not check for updates. Try again.';
