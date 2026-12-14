@@ -477,8 +477,8 @@ static void spar(GalagaVoxel *v,float x1,float y1,float x2,float y2,float width,
 // Extruded quadrilateral for smooth, low-profile cockpit artwork.
 static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,float far_w,uint32_t ink) {
     // Mirrored six-point section: flat top with two low, matching chamfers.
-    static const float side[]={-1.f,-1.f,-.72f,.72f,1.f,1.f};
-    static const float height[]={1.4f,2.9f,4.8f,4.8f,2.9f,1.4f};
+    static const float side[]={-1.f,-1.f,-.92f,.92f,1.f,1.f};
+    static const float height[]={1.4f,4.25f,4.8f,4.8f,4.25f,1.4f};
     static const unsigned shade[]={154,203,255,203,154,123};
     Vec near[6],far[6];
     for(int i=0;i<6;++i) {
@@ -527,12 +527,12 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int has_ship=frame->positions[0x62] &&
         !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
     if(has_ship) {
-        // Larger silhouette with a longer red cap, keeping the low profile.
+        // Parallel sides and a square shoulder keep the low-profile
+        // arcade cannon angular. Only the tip corners have a small chamfer.
         v->view=COCKPIT_CANNON;
-        cannon_span(v,273.f,9.5f,218.f,8.6f,0xffe9efff);
-        cannon_span(v,218.f,8.6f,214.5f,15.3f,0xffed2542);
-        cannon_span(v,214.5f,15.3f,193.5f,15.3f,0xffed2542);
-        cannon_span(v,193.5f,15.3f,189.f,11.3f,0xffed2542);
+        cannon_span(v,273.f,9.1f,218.f,9.1f,0xffe9efff);
+        cannon_span(v,218.f,15.3f,190.f,15.3f,0xffed2542);
+        cannon_span(v,190.f,15.3f,189.f,14.4f,0xffed2542);
         if(frame->number<v->flash) {
             panel_quad(v,(Vec){109.5f,188.7f,4.8f},(Vec){110.5f,184.f,4.8f},
                          (Vec){113.5f,184.f,4.8f},(Vec){114.5f,188.7f,4.8f},0xffffefbf);
