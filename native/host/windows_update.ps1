@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $target = $env:GALAGA_UPDATE_TARGET
 $staged = $env:GALAGA_UPDATE_STAGED
 $backup = $staged + '.bak'
@@ -45,7 +46,13 @@ try {
     $line = @($checksum -split '\r?\n' | Where-Object { $_ -cmatch '^[a-f0-9]{64}  Galaga-Native-Windows\.zip$' })
     if ($line.Count -ne 1) { throw 'Missing package checksum.' }
     Invoke-WebRequest -UseBasicParsing -Uri ($root + $zipName) -OutFile $zip -TimeoutSec 45
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $line[0].Substring(0,64)) {
+    $stream = [IO.File]::OpenRead($zip)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+    if ($digest -cne $line[0].Substring(0,64)) {
         throw 'Package checksum mismatch.'
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
