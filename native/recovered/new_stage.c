@@ -83,7 +83,8 @@ void stg_bombr_setparms(void)
     b_92C0_0[1] = 0x02;
     b_92C0_0[2] = 0x02;
 
-    // adjust star speed
+    // Original stage-controlled star speed target from the 2C5B step.
+    ds_99B9_star_ctrl[2]=(uint8)(0x40+((4u*(A>16u?16u:A))&0x70u));
 }
 
 

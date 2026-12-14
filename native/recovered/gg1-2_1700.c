@@ -1036,7 +1036,22 @@ void f_1D32(void)
 ;;---------------------------------------------------------------------------*/
 void f_1D76(void)
 {
-
+    // Original f_1D76: accelerate from a standstill as the fighter enters.
+    // Fractional accumulator alternates among the hardware's speed steps.
+    uint8 *star=ds_99B9_star_ctrl;
+    if(!star[0]) {
+        star[1]=star[3]=star[4]=0;
+        star[5]=7;
+        return;
+    }
+    unsigned factor=0xfd;
+    if(!star[1]) {
+        if(star[3]!=star[2]) ++star[3];
+        const unsigned sum=star[3]+star[4];
+        star[4]=(uint8)(sum&63u);
+        factor=(sum>>6)&3u;
+    }
+    star[5]=(uint8)(((glbls9200.flip_screen&1?factor:0u-factor)-1u)&7u);
 }
 
 /*=============================================================================

@@ -769,6 +769,7 @@ static void hitd_fghtr_hit(uint8 oldSx, uint8 fghtr_obj_offs, uint8 no_restart_s
 
     if (0 == no_restart_stg) // stage must restart if not docked fighters
     {
+        ds_99B9_star_ctrl[0]=0; // freeze the field until the next ship launches
         glbls9200.restart_stage = GALAGA_RESTART_DESTROYED;
         // ret
     }

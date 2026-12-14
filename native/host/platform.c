@@ -16,6 +16,7 @@ static void *callback_user;
 static jmp_buf game_exit;
 static unsigned input_keys, previous_keys;
 static uint64_t frame_number;
+static unsigned star_phase;
 static int pending_start;
 static unsigned saved_best=GALAGA_SCORE_DEFAULT;
 
@@ -75,7 +76,7 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles(),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player()};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles(),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase};
     capture_frame(&frame.capture_stage,&frame.capture_boss,&frame.capture_beam);
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;
@@ -92,13 +93,17 @@ int _updatescreen(int blocking) {
     if(irq_acknowledge_enable_cpu1) cpu1_rst38();
     if(nmi_acknowledge_enable_cpu2) { cpu2_NMI(); cpu2_NMI(); }
     capture_tick();
+    // The 05XX executes 65,536 + the signed X-scroll correction cycles
+    // per upright frame, versus the 65,535-step LFSR period.
+    static const int step[8]={1,2,3,4,-3,-2,-1,0};
+    star_phase=star_regs[5]&1?(unsigned)((int)star_phase+65535+step[ds_99B9_star_ctrl[5]&7])%65535u:22u*256u;
     ++frame_number;
     return 0;
 }
 
 int galaga_run(GalagaFrameCallback callback, void *user) {
     frame_callback=callback; callback_user=user;
-    input_keys=previous_keys=0; frame_number=0; pending_start=0;
+    input_keys=previous_keys=0; frame_number=0; pending_start=0; star_phase=22u*256u;
     io_input[0]=0; io_input[1]=io_input[2]=255;
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));
     if(setjmp(game_exit)) return 0;

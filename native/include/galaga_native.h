@@ -15,6 +15,7 @@ typedef struct GalagaFrame {
     unsigned arcade_best;
     unsigned capture_stage,capture_boss,capture_beam,dual_fighter;
     unsigned player,two_player;
+    unsigned star_phase;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 

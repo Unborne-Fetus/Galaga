@@ -46,10 +46,10 @@ static void star_grid(int x,int y,uint32_t color,void *dst) {
 }
 static void verify_classic_direction(void) {
     const uint8_t registers[6]={0,0,0,0,0,1};
-    GalagaFrame f={0};f.stars=registers;f.number=100;
+    GalagaFrame f={0};f.stars=registers;f.number=100;f.star_phase=22*256;
     static uint32_t first[GALAGA_WIDTH*GALAGA_HEIGHT],second[GALAGA_WIDTH*GALAGA_HEIGHT];
     galaga_star_pixels(&f,star_grid,first);
-    ++f.number;galaga_star_pixels(&f,star_grid,second);
+    ++f.number;--f.star_phase;galaga_star_pixels(&f,star_grid,second);
     unsigned visible=0,down=0;
     for(int y=17;y<GALAGA_HEIGHT-16;++y) for(int x=0;x<GALAGA_WIDTH;++x) {
         const int at=y*GALAGA_WIDTH+x;
