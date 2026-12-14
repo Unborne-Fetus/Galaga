@@ -1,5 +1,6 @@
 #include "galaga_native.h"
 #include "galag.h"
+#include "profile.h"
 #include <setjmp.h>
 #include <string.h>
 
@@ -15,6 +16,26 @@ static jmp_buf game_exit;
 static unsigned input_keys, previous_keys;
 static uint64_t frame_number;
 static int pending_start;
+static unsigned saved_best=GALAGA_SCORE_DEFAULT;
+
+/* The original score row stores six decimal glyphs, least significant first. */
+static unsigned best_from_tiles(void) {
+    unsigned score=0;
+    for(int i=5;i>=0;--i) {
+        const unsigned glyph=tiles[0x3ed+i];
+        if(glyph>9 && glyph!=0x24) return 0;
+        score=10*score+(glyph==0x24?0:glyph);
+    }
+    return score;
+}
+static void restore_best(void) {
+    unsigned score=saved_best;
+    for(unsigned i=0;i<6;++i) { tiles[0x3ed+i]=score||!i?score%10:0x24;score/=10; }
+}
+void galaga_set_saved_best(unsigned score) {
+    saved_best=score>=GALAGA_SCORE_DEFAULT && score<=GALAGA_SCORE_LIMIT?score:GALAGA_SCORE_DEFAULT;
+}
+
 
 void galaga_set_input(unsigned keys) { input_keys=keys; }
 unsigned galaga_get_frame(void) { return (unsigned)frame_number; }
@@ -44,7 +65,7 @@ int _updatescreen(int blocking) {
     (void)blocking;
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
-        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0};
+        tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,best_from_tiles()};
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;
         if(state==EXPLODING || (state==ROGUE_FGHTR && sprite_code[i]>=0x20 && sprite_code[i]<=0x2c && (sprite_ctrl[i]&12)==12))
@@ -70,6 +91,6 @@ int galaga_run(GalagaFrameCallback callback, void *user) {
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));
     if(setjmp(game_exit)) return 0;
     cpu0_init(); cpu1_init(); cpu2_init();
-    cpu0_post(); g_init();
+    cpu0_post(); g_init(); restore_best();
     for(;;) g_main();
 }

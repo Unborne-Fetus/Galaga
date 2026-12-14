@@ -40,7 +40,7 @@ static void draw_pause_menu(SDL_Renderer *r,int w,int h,int selection,int cockpi
         }
         SDL_SetRenderDrawColor(r,235,245,252,255);pause_text(r,options[i],row.x+5*u,row.y+2*u,u);
     }
-    SDL_SetRenderDrawColor(r,178,207,224,255);const char *messages[]={"ENTER SELECTS","CHECKING","UP TO DATE","UPDATE AVAILABLE","NO RELEASE FOUND","UPDATE CHECK FAILED"};
+    SDL_SetRenderDrawColor(r,178,207,224,255);const char *messages[]={"ENTER SELECTS","CHECKING","NO NEW PUBLIC RELEASE","UPDATE AVAILABLE","NO PUBLIC RELEASE","UPDATE CHECK FAILED"};
     pause_text(r,messages[update],frame.x+10*u,frame.y+94*u,u);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
 }

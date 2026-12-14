@@ -387,16 +387,30 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         }
     }
     box(v,66.f,280.f,1.f,92.f,12.f,3.f,0xff15243b,ALL);
-    box(v,88.f,270.f,3.f,48.f,16.f,3.f,0xff31465a,ALL);
-    box(v,90.f,272.f,4.f,44.f,11.f,1.f,0xff071525,ALL);
-    box(v,92.f,277.f,4.2f,40.f,.45f,1.f,0xff264957,ALL);
-    for(unsigned i=0;i<0x62;i+=2) {
+    box(v,86.f,267.f,3.f,52.f,19.f,3.f,0xff42556e,ALL);
+    box(v,88.f,268.f,4.f,48.f,16.f,1.f,0xff071525,ALL);
+    for(int i=0;i<5;++i)
+        box(v,91.f+i*10.f,270.f,4.2f,.32f,12.f,.4f,0xff28505e,ALL);
+    for(int i=0;i<3;++i)
+        box(v,91.f,270.f+i*5.f,4.25f,40.f,.36f,.4f,0xff28505e,ALL);
+    /* Radar contacts use live ship slots, never explosions, bullets or stale tiles. */
+    for(unsigned i=0;i<0x60;i+=2) {
+        if(!(frame->ship_mask&(UINT64_C(1)<<(i/2)))) continue;
         int sx=(int)frame->positions[i]-8;
         int sy=(int)frame->positions[i+1]-32+256*(frame->attributes[i+1]&1);
         if((frame->attributes[i+1]&2) || (unsigned)sx>=224 || (unsigned)sy>=288) continue;
-        box(v,92.f+sx*(39.f/224),272.6f+sy*(8.f/288),5.f,.85f,.85f,.6f,0xff58a5a6,ALL);
+        unsigned group=frame->sprites[i+1]&63;
+        uint32_t ink=group<=1?0xfff0bf60:group==2?0xfff76361:group==3?0xff65c7fb:0xff8cabae;
+        float px=91.f+sx*(40.f/224),py=270.f+sy*(11.f/288);
+        if(group<=1) {
+            box(v,px-.4f,py,5.f,1.9f,.8f,.6f,ink,ALL);
+            box(v,px+.16f,py-.5f,5.1f,.75f,1.8f,.6f,ink,ALL);
+        } else box(v,px,py,5.f,1.1f,.9f,.6f,ink,ALL);
+        ++v->stats.radar_contacts;
     }
-    box(v,92.f+v->aim*(39.f/224),281.f,5.f,1.3f,1.1f,1.f,0xffece8b7,ALL);
+    const float own=91.f+v->aim*(40.f/224);
+    box(v,own-1.f,281.f,5.2f,2.f,.75f,.6f,0xffece8b7,ALL);
+    box(v,own-.45f,280.2f,5.3f,.9f,1.8f,.6f,0xffece8b7,ALL);
     if(frame->number<v->flash) {
         box(v,85.f,278.f,6.f,2.f,2.f,1.f,0xffffb265,ALL);
         box(v,138.f,278.f,6.f,2.f,2.f,1.f,0xffffb265,ALL);
@@ -435,7 +449,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
         free(v->rgb); free(v->depth); v->rgb=rgb; v->depth=d; v->capacity=n;
     }
     v->w=w;v->h=h;v->scale=fminf(w/(float)GALAGA_WIDTH,h/(float)GALAGA_HEIGHT);
-    int pilot=cockpit && f->stage && f->game_state==3;
+    int pilot=cockpit && f->stage && f->game_state==GALAGA_PLAYING;
     v->cx=w*.5f;v->cy=h*(pilot?.44f:.5f);v->focal=fminf(h*1.47f,w*1.23f);
     unsigned ship=f->positions[0x62];
     v->aim=ship>=16 && ship<=238?ship-8.f:112.f;

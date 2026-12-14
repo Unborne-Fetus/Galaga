@@ -5,6 +5,7 @@
 typedef struct GalagaVoxel GalagaVoxel;
 typedef struct GalagaVoxelStats {
     unsigned actors, player_shot_pixels, enemy_shot_pixels, hud_pixels, particles, banked_player, banked_enemies, front_hulls, lingering_particles, enemy_profiles;
+    unsigned radar_contacts;
     float particle_min_z, particle_max_z;
 } GalagaVoxelStats;
 

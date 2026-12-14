@@ -75,10 +75,10 @@ def main():
         assert page.get_by_role('link',name='Open release page').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v42.0.1-rc.10'
         check.click()
         page.evaluate("window.finishCheck([{tag_name:'native-v0.0.1'}])")
-        page.get_by_text('You’re up to date.').wait_for()
+        page.get_by_text('No newer public release.').wait_for()
         check.click()
         page.evaluate("window.finishCheck([{tag_name:'v99.0.0'}])")
-        page.get_by_text('No native release found.').wait_for()
+        page.get_by_text('No public release found.').wait_for()
         check.click()
         page.evaluate("window.finishCheck(null)")
         page.get_by_text('Could not check for updates. Try again.').wait_for()
@@ -116,6 +116,30 @@ def main():
         page.mouse.up()
         page.screenshot(path=str(args.output/'mobile.png'))
         page.locator('[data-key="8"]').wait_for(state='visible')
+        # Inject standard Gamepad API state, then verify the real game responds.
+        page.evaluate("""() => {
+            const pad={index:0,connected:true,mapping:'standard',axes:[0,0],
+                  buttons:Array.from({length:17},()=>({pressed:false}))};
+            navigator.getGamepads=()=>[pad];
+            window.testPad=pad;
+        }""")
+        page.locator('#canvas').focus()
+        page.wait_for_timeout(120)
+        before_pad=page.evaluate('Module._galaga_get_player_x()')
+        page.evaluate('testPad.axes[0]=0.85')
+        page.wait_for_function('(before)=>Module._galaga_get_player_x()>before+6',arg=before_pad,timeout=3000)
+        page.evaluate('testPad.axes[0]=0;testPad.buttons[9].pressed=true')
+        page.get_by_role('dialog',name='Paused').wait_for(state='visible')
+        page.evaluate('testPad.buttons[9].pressed=false')
+        saved=page.evaluate("localStorage.getItem('galaga.profile.v1')").split()
+        assert saved[:2]==['GALAGA','1'] and int(saved[2])>=20000 and saved[3:]==['1','1']
+        page.reload(wait_until='networkidle')
+        page.locator('#play:not([disabled])').wait_for(timeout=30000)
+        assert page.locator('#version').inner_text().startswith('V')
+        page.locator('#play').click()
+        page.wait_for_function('Module._galaga_get_frame()>12 && Module._galaga_get_view()===1')
+        page.keyboard.press('Escape')
+        page.get_by_role('button',name='Unmute',exact=True).wait_for()
         browser.close()
     severe=[m['text'] for m in console if m['type']=='error' and 'favicon.ico' not in m['text']]
     report={'state':state,'errors':errors,'console_errors':severe,'console':console}

@@ -2,6 +2,7 @@
 #define GALAGA_NATIVE_H
 #include <stdint.h>
 
+enum { GALAGA_PLAYING = 3 };
 enum GalagaKey {
     GALAGA_LEFT=1, GALAGA_RIGHT=2, GALAGA_FIRE=4,
     GALAGA_START=8, GALAGA_COIN=16, GALAGA_AUTO_FIRE=32
@@ -11,12 +12,14 @@ typedef struct GalagaFrame {
     unsigned game_state, stage, reserves, enemies, shots, hits;
     const uint8_t *tiles, *colors, *sprites, *positions, *attributes, *stars;
     uint64_t blast_mask, ship_mask;
+    unsigned arcade_best;
 } GalagaFrame;
 typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 
 /* Run recovered game functions; callback returns zero to close the game. */
 int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
+void galaga_set_saved_best(unsigned score);
 unsigned galaga_get_frame(void);
 unsigned galaga_get_stage(void);
 unsigned galaga_get_player_x(void);

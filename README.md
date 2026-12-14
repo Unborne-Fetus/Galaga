@@ -47,12 +47,18 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
 The browser page also has touch buttons. Click **Play** once to enable the
-game and audio, then use **Start** or Enter. There is no controller accessory
-configuration. In the pause menu, **Check for Updates** checks in the background and shows whether a newer native release is available. Open the release page from that result to download it. On desktop, extract the full ZIP to update.
+game and audio, then use **Start** or Enter. Standard controllers work on desktop
+and in browsers that expose the standard Gamepad mapping: D-pad/stick to move,
+south button to fire, west button for autofire, Start to start/pause, and Back
+to change cameras. On desktop, the D-pad and south button navigate the pause
+menu. Controller disconnect during a round pauses the game. High score, camera
+and mute are remembered locally; they are not shared between devices.
+**Check for Updates** checks public GitHub Releases in the background. It does
+not look for private previews. On desktop, extract the full ZIP to update.
 On a deployed Web build, reload to check the current build and fetch its matching
 JavaScript and WebAssembly, without manually clearing the browser cache.
 
-## Voxel remaster (0.3)
+## Voxel remaster
 
 The arcade camera preserves the 7:9 action area on wide and ultrawide displays.
 The same arcade star palette and motion continue into both mirrored side fields. Tab switches to the first-person
@@ -64,7 +70,8 @@ pixel, including both kinds of projectiles, text and reserve icons, becomes
 a 1×1×1 voxel. Explosions keep their source animation and add brighter,
 slower-moving fragments that spread along all three axes. Original scoring, collisions, movement and audio timing are unchanged.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
-The browser's **Change view** control mirrors Tab for touch devices.
+The camera button mirrors Tab for touch devices. The cockpit radar marks actual
+enemy contacts by family and excludes debris and shots.
 
 ## Build and modify
 
