@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.5.14 LANGUAGES C)
+project(GalagaNative VERSION 0.5.15 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)

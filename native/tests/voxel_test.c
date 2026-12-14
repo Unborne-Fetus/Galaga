@@ -145,7 +145,7 @@ static int during_game(const GalagaFrame *f,void *unused) {
         if(!galaga_voxel_render(scene,f,GALAGA_VIEW_COCKPIT,w,h,&p))return 0;
         if(galaga_voxel_stats(scene).cockpit_mounts) {
             unsigned left=0,right=0;
-            for(int y=370;y<442;++y) for(int x=w/2-56;x<w/2+56;++x) {
+            for(int y=370;y<442;++y) for(int x=w/2-85;x<w/2+85;++x) {
                 left+=p[y*w+x]==0xff821424;
                 right+=p[y*w+x]==0xff951729;
             }

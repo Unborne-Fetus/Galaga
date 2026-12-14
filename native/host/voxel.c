@@ -489,7 +489,7 @@ static void spar(GalagaVoxel *v,float x1,float y1,float x2,float y2,float width,
 static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,float far_w,float crown,uint32_t ink) {
     // Mirrored six-point section: flat top with two low, matching chamfers.
     static const float side[]={-1.f,-1.f,-.92f,.92f,1.f,1.f};
-    static const float height[]={-.7f,4.15f,4.8f,4.8f,4.15f,-.7f};
+    static const float height[]={.235f,4.26f,4.8f,4.8f,4.26f,.235f};
     static const unsigned shade[]={140,190,255,218,161,120};
     Vec near[6],far[6];
     for(int i=0;i<6;++i) {
@@ -507,6 +507,27 @@ static void cannon_span(GalagaVoxel *v,float near_y,float near_w,float far_y,flo
         panel_quad(v,r[0],r[1],r[4],r[5],tint(ink,157));
         panel_quad(v,r[1],r[2],r[3],r[4],tint(ink,181));
     }
+}
+static void cockpit_emitter(GalagaVoxel *v,const GalagaFrame *frame) {
+    // The emitter is cockpit artwork, not part of any gameplay hitbox.
+    if(!frame->positions[0x62] ||
+        (frame->blast_mask&(UINT64_C(1)<<(0x62/2))) || frame->capture_stage==CAP_PULL) return;
+    const float old_scale=v->scale,old_x=v->cx,old_y=v->cy;
+    const int old_view=v->view;
+    v->scale=fminf(v->w/224.f,v->h/288.f);
+    v->cx=v->w*.5f;v->cy=v->h*.5f;
+    // The shorter mount keeps its square outline and is anchored
+    // at the same point. The red head is 1.5 times its former width.
+    v->view=COCKPIT_CANNON;
+    cannon_span(v,273.f,7.55f,227.35f,7.55f,0.f,0xffe9efff);
+    cannon_span(v,227.35f,32.25f,200.79f,32.25f,2.82f,0xffed2542);
+    cannon_span(v,200.79f,32.25f,199.96f,30.9f,2.82f,0xffed2542);
+    if(frame->number<v->flash) {
+        panel_quad(v,(Vec){109.5f,199.7f,7.62f},(Vec){110.5f,195.8f,7.62f},
+                     (Vec){113.5f,195.8f,7.62f},(Vec){114.5f,199.7f,7.62f},0xffffefbf);
+    }
+    v->view=old_view; v->scale=old_scale; v->cx=old_x; v->cy=old_y;
+    ++v->stats.cockpit_mounts;
 }
 static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     float old=v->scale, old_w=v->cx, old_y=v->cy;
@@ -532,25 +553,6 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         spar(v,hinge,89.f,shoulder,20.f,1.22f,0xff263747);
         spar(v,shoulder,20.f,112.f+sign*edge_x*.49f,-3.f,.85f,0xff263747);
         spar(v,inner+sign*1.f,284.3f,rim-sign*1.f,260.9f,.20f,trim);
-    }
-    // Single arcade plasma emitter centered under the ship. It is only a
-    // cockpit model: the original projectile positions and dual-ship rules
-    // never read this geometry.
-    const int has_ship=frame->positions[0x62] &&
-        !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
-    if(has_ship) {
-        // Parallel sides and a square shoulder keep the low-profile
-        // arcade cannon angular. Only the tip corners have a small chamfer.
-        v->view=COCKPIT_CANNON;
-        cannon_span(v,273.f,9.1f,218.f,9.1f,0.f,0xffe9efff);
-        cannon_span(v,218.f,21.5f,186.0f,21.5f,3.4f,0xffed2542);
-        cannon_span(v,186.f,21.5f,185.f,20.6f,3.4f,0xffed2542);
-        if(frame->number<v->flash) {
-            panel_quad(v,(Vec){109.5f,184.7f,8.2f},(Vec){110.5f,180.f,8.2f},
-                         (Vec){113.5f,180.f,8.2f},(Vec){114.5f,184.7f,8.2f},0xffffefbf);
-        }
-        v->view=ARCADE;
-        ++v->stats.cockpit_mounts;
     }
     // Compact center radar with no opaque fascia beside it.
     box(v,89.f,271.f,3.f,46.f,15.f,2.f,0xff34475b,ALL);
@@ -752,6 +754,12 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     memset(v->depth,0,n*sizeof(*v->depth));
     for(size_t i=0;i<n;++i) v->rgb[i]=0xff030611;
     starfield(v,f);
+    if(pilot) {
+        // The cannon sits above stars but behind ships, bolts and debris.
+        // Its mesh uses depth internally; world geometry uses its own depth.
+        cockpit_emitter(v,f);
+        memset(v->depth,0,n*sizeof(*v->depth));
+    }
     v->view=pilot?COCKPIT_ACTOR:ARCADE;
     const Motion beam_still={0};
     set_pose(v,&beam_still,0.f,0.f);
