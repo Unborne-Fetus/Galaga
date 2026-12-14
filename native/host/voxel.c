@@ -527,12 +527,12 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     const int has_ship=frame->positions[0x62] &&
         !(frame->blast_mask&(UINT64_C(1)<<(0x62/2))) && frame->capture_stage!=CAP_PULL;
     if(has_ship) {
-        // One slim, centered silhouette. Red is a material change on the
-        // same barrel, not a wider head or a raised band.
+        // One slim, centered barrel with a thicker symmetric red tip.
         v->view=COCKPIT_CANNON;
         cannon_span(v,273.f,7.6f,223.f,6.9f,0xffe9efff);
-        cannon_span(v,223.f,6.9f,211.5f,6.9f,0xffed2542);
-        cannon_span(v,211.5f,6.9f,208.5f,5.2f,0xffed2542);
+        cannon_span(v,223.f,6.9f,220.5f,8.6f,0xffed2542);
+        cannon_span(v,220.5f,8.6f,211.5f,8.6f,0xffed2542);
+        cannon_span(v,211.5f,8.6f,208.5f,6.4f,0xffed2542);
         if(frame->number<v->flash) {
             panel_quad(v,(Vec){110.f,208.2f,4.8f},(Vec){111.f,204.4f,4.8f},
                          (Vec){113.f,204.4f,4.8f},(Vec){114.f,208.2f,4.8f},0xffffefbf);
