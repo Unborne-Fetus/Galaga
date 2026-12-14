@@ -22,6 +22,28 @@ static int pending_start;
 static unsigned saved_best=GALAGA_SCORE_DEFAULT;
 static GalagaScore table[GALAGA_TOP_COUNT];
 static unsigned board_revision,initials_entry;
+static unsigned aim_x, aim_y;
+typedef struct { int x0,y0,dx,dy; } PointerRocket;
+static PointerRocket pointer_rockets[2];
+void galaga_set_pointer_aim(unsigned x,unsigned y) {
+    aim_x=x>0&&x<240&&y>=32&&y<=285?x:0; aim_y=y;
+}
+void galaga_pointer_rocket_launch(unsigned slot,unsigned x,unsigned y) {
+    if(slot>=2)return;
+    PointerRocket *r=&pointer_rockets[slot];
+    *r=(PointerRocket){0};
+    if(!aim_x)return;
+    const int dy=(int)y-(int)aim_y;
+    *r=(PointerRocket){(int)x,(int)y,(int)aim_x-(int)x,dy>12?dy:12};
+    aim_x=0;
+}
+int galaga_pointer_rocket_step(unsigned slot,int y,int *x) {
+    if(slot>=2||!x||!pointer_rockets[slot].dy)return 0;
+    const PointerRocket r=pointer_rockets[slot];
+    const int travel=r.y0-y, shift=r.dx*travel;
+    *x=r.x0+(shift+(shift>=0?r.dy/2:-r.dy/2))/r.dy;
+    return 1;
+}
 void galaga_set_score_table(const GalagaScore *scores) {
     if(scores) memcpy(table,scores,sizeof table);
 }
@@ -186,7 +208,8 @@ int _updatescreen(int blocking) {
 int galaga_run(GalagaFrameCallback callback, void *user) {
     frame_callback=callback; callback_user=user;
     input_keys=previous_keys=0; frame_number=0; pending_start=0; star_phase=22u*256u;
-    board_revision=initials_entry=0;
+    board_revision=initials_entry=0; aim_x=aim_y=0;
+    memset(pointer_rockets,0,sizeof pointer_rockets);
     io_input[0]=0; io_input[1]=io_input[2]=255;
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));
     if(setjmp(game_exit)) return 0;

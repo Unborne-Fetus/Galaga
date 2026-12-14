@@ -11,6 +11,7 @@
  ** header file includes
  */
 #include "galag.h"
+#include "galaga_native.h"
 #include "capture.h"
 
 /*
@@ -928,6 +929,9 @@ static void rckt_man(uint8 de)
 
     if (0 != mrw_sprite.posn[hl].b0)
     {
+        int aim_x=0;
+        const int aim_y=mrw_sprite.posn[hl].b1+256*(mrw_sprite.ctrl[hl].b1&1)-6;
+        const int aimed=galaga_pointer_rocket_step(de,aim_y,&aim_x);
         // if horizontal orientation, dY = A' ... adusted displacement in dY
         AF = b_92A4_rockt_attribute[de] & 0x07; // I thought it was only bits 1:2 ? ... bit7=orientation, bit6=flipY, bit5=flipX, 1:2=displacement
 
@@ -948,7 +952,12 @@ static void rckt_man(uint8 de)
             // non-flipped sprite is left facing ... negate X increment
             A = -A; // neg
         }
-        mrw_sprite.posn[hl].b0 += A; // add  a,(hl)
+        if(aimed) {
+            if(aim_x<=0 || aim_x>=240 || aim_y<40) {
+                mrw_sprite.posn[hl].b0=0; mrw_sprite.ctrl[hl].b0=0; return;
+            }
+            mrw_sprite.posn[hl].b0=(uint8)aim_x;
+        } else mrw_sprite.posn[hl].b0 += A; // add  a,(hl)
 
         // one test for left/right limits ($F0) or < 0 ($FF)
         if (mrw_sprite.posn[hl].b0 < 240) // $F0
@@ -966,7 +975,7 @@ static void rckt_man(uint8 de)
                 AF = -AF; // neg
             }
             // add dY ... adding into an int16 so remind C we're adding a signed int
-            HL.word += (sint8)AF; // add  a,(hl)
+            HL.word = aimed?(uint16)aim_y:HL.word+(sint8)AF; // add  a,(hl)
 
             mrw_sprite.posn[hl].b1 = HL.pair.b0; // .sY<7:0>
 
