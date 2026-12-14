@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Release downloads, controls, and project information for the unofficial Galaga native reconstruction.">
+<title>Galaga Native | Releases and Controls</title>
+<style>
+:root{color-scheme:dark;--bg:#080c18;--ink:#f0f4ff;--muted:#b8c7e3;--red:#ff6d79;--cyan:#95e7ff;--line:#293954;--panel:#101a2c}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 70% -25%,#192d50 0%,transparent 60%),var(--bg);color:var(--ink);margin:0;font:16px/1.55 system-ui,sans-serif}
+a{color:var(--cyan)}
+a:focus-visible{outline:3px solid var(--cyan);outline-offset:5px}
+.wrap{width:min(100% - 2.25rem,64rem);margin:auto}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line);padding-block:1.15rem}
+header a{text-decoration:none}
+.mono,.eyebrow,kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.brand,.eyebrow{font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.eyebrow,.badge{color:var(--cyan)}
+.hero{padding:clamp(2.7rem,9vw,6rem) 0 2rem;background-image:radial-gradient(#b9dcfb56 .65px,transparent .65px);background-size:31px 31px}
+h1{font-size:clamp(3rem,10vw,6.4rem);line-height:.92;letter-spacing:-.06em;margin:.8rem 0 1.35rem;text-shadow:0 4px #1d3650}
+h1 span{color:var(--red)}
+.summary{max-width:42ch;font-size:clamp(1.07rem,2vw,1.3rem);color:var(--muted);margin:0 0 1.4rem}
+.badge{font-size:.82rem;padding:.25rem .6rem;border:1px solid var(--line);border-radius:4px}
+section{padding:1.5rem 0}
+h2{font-size:1.48rem;margin:0 0 .85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.8rem;margin-bottom:1rem}
+.card{display:block;background:var(--panel);padding:1rem;border:1px solid var(--line);border-top:2px solid var(--cyan);text-decoration:none;border-radius:7px;min-height:6rem}
+.card:hover{border-color:var(--cyan);background:#17253e}
+.card strong{color:var(--ink);font-size:1.08rem}
+.card span{display:block;color:var(--muted);font-size:.90rem;margin-top:.2rem}
+.detail{color:var(--muted);margin:.5rem 0}
+kbd{color:var(--ink);padding:.08rem .4rem;border:1px solid #536588;border-radius:4px;background:#0e1830;white-space:nowrap}
+dl{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:7px}
+dl div{display:grid;grid-template-columns:minmax(6.5rem,1fr) 2fr;gap:.45rem;padding:.62rem .85rem}
+dl div+div{border-top:1px solid var(--line)}
+dd{margin:0}
+footer{border-top:1px solid var(--line);margin-top:2rem;padding:1.3rem 0 2.1rem;font-size:.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand mono">Galaga Native</span><a href="https://github.com/Unborne-Fetus/Galaga">Source on GitHub</a></div></header>
+<main>
+<div class="hero"><div class="wrap">
+<p class="eyebrow">Unofficial arcade reconstruction</p>
+<h1>Galaga <span>Native</span></h1>
+<p class="summary">Play the arcade waves from above, or switch to the 3D cockpit mid-round. Both views use the same game and score.</p>
+<span class="badge mono">RELEASES &amp; GAME GUIDE</span>
+</div></div>
+<div class="wrap">
+<section aria-labelledby="downloads">
+<h2 id="downloads">Download a preview</h2>
+<p class="detail">Verified release: <strong>0.5.15</strong>. This project page does not host a playable game.</p>
+<div class="grid">
+<a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Windows.zip"><strong>Windows ↓</strong><span>Extract the ZIP and run galaga.exe.</span></a>
+<a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Linux.zip"><strong>Linux ↓</strong><span>Extract the ZIP, then run galaga with SDL2 installed.</span></a>
+<a class="card" href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/Galaga-Native-Web.zip"><strong>Web package ↓</strong><span>ZIP for self-hosting. It does not play on this page.</span></a>
+</div>
+<p><a href="https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v0.5.15">Release notes</a> · <a href="https://github.com/Unborne-Fetus/Galaga/releases">All releases</a> · <a href="https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.15/SHA256SUMS.txt">Download checksums</a></p>
+</section>
+<section aria-labelledby="controls">
+<h2 id="controls">Quick controls</h2>
+<dl>
+<div><dt><kbd>Enter</kbd></dt><dd>Start a round</dd></div>
+<div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move left and right</dd></div>
+<div><dt><kbd>Space</kbd></dt><dd>Fire</dd></div>
+<div><dt><kbd>Tab</kbd></dt><dd>Switch between arcade and cockpit</dd></div>
+<div><dt><kbd>F2</kbd></dt><dd>Toggle original pixels and overhead voxels</dd></div>
+<div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+</dl>
+</section>
+</div>
+</main>
+<footer class="wrap">Independent fan project, not affiliated with Bandai Namco. This page hosts release links and documentation, not game files.</footer>
+</body>
+</html>
