@@ -11,6 +11,7 @@
  ** header file includes
  */
 #include "galag.h"
+#include "capture.h"
 
 /*
  ** defines and typedefs
@@ -681,39 +682,26 @@ void f_05BF(void)
 ;;----------------------------------------------------------------------------*/
 void f_05EE(void)
 {
-    uint8 tmpSx;
-    uint8 hit_notif = 0;
-
-    if ( 0 != task_actv_tbl_0[0x14]) // f_1F85 (input and ship movement)
-    {
-
-        // if two_ship ... ... jr   z,l_0613
-        // {
-        //   if (ds_sprite_posn + 0x60)
-        //   {
-        //     hitd_fghtr_hit(SPR_IDX_SHIP + 0, 1); // pass flag to inhibit stage restart
-
-
-        // l_0613: else ... !two_ship
-        if (0 == mrw_sprite.cclr[SPR_IDX_SHIP + 0].b0) return; // ret  z
-
-        tmpSx = mrw_sprite.posn[SPR_IDX_SHIP + 0].b0; // stash fighter sX because it will be 0'd by hitd_fghtr_notif
-        hit_notif = hitd_fghtr_notif(SPR_IDX_SHIP + 0); // ship_collisn_detectn_runner
-
-        if (0 == hit_notif) return; // ret  z
-
-        //if (!two_ship) jr   z,l_0639_not_two_
-
-
-        // l_0639_not_two_:
-        task_actv_tbl_0[0x14] = 0; // f_1F85 (input and fighter movement)
-        task_actv_tbl_0[0x15] = 0; // f_1F04 (fire button input)
-        cpu1_task_en[0x05] = 0;    // f_05EE (this task, fighter hit-detection)
-        //ld   (ds_99B9_star_ctrl + 0x00),a  ; 0 ... 1 when fighter on screen
-        //ld   (ds_9200_glbls + 0x17),a  // 0 ... no_restart_stg
-
-        hitd_fghtr_hit(tmpSx, SPR_IDX_SHIP + 0, 0); // not docked fighters, pass flag to allow stage restart
+    if(!task_actv_tbl_0[0x14]) return;
+    if(plyr_actv.dblfghtr && mrw_sprite.posn[WING_FIGHTER].b0) {
+        uint8 x=mrw_sprite.posn[WING_FIGHTER].b0;
+        if(hitd_fghtr_notif(WING_FIGHTER)) {
+            plyr_actv.dblfghtr=0;
+            hitd_fghtr_hit(x,WING_FIGHTER,1);
+            return;
+        }
     }
+    if(!mrw_sprite.cclr[SPR_IDX_SHIP].b0 || !mrw_sprite.posn[SPR_IDX_SHIP].b0) return;
+    const uint8 x=mrw_sprite.posn[SPR_IDX_SHIP].b0;
+    if(!hitd_fghtr_notif(SPR_IDX_SHIP)) return;
+    if(plyr_actv.dblfghtr && mrw_sprite.posn[WING_FIGHTER].b0) {
+        plyr_actv.dblfghtr=0;
+        mrw_sprite.posn[SPR_IDX_SHIP]=mrw_sprite.posn[WING_FIGHTER];
+        hitd_fghtr_hit(x,WING_FIGHTER,1);
+        return;
+    }
+    task_actv_tbl_0[0x14]=task_actv_tbl_0[0x15]=cpu1_task_en[0x05]=0;
+    hitd_fghtr_hit(x,SPR_IDX_SHIP,0);
 }
 
 /*=============================================================================
@@ -1059,71 +1047,10 @@ static void hitd_det_rckt(uint8 E, uint8 hl, uint8 B)
                     // ld   a,c ... dec  a ... and  #0xFE ... ex   af,af
                     AF = (sprt_mctl_objs[hl].state - 1) & 0xFE; // object status to j_07C2
 
-                    if (1 /* ! ds_plyr_actv._b_2ship */) // ... else ... jr   nz,l_07A4
-                    {
-                        // only 1-byte of result needed ( d>-6 && d<+6 )
-                        tmpA.word = mrw_sprite.posn[hl].b0;
-                        tmpA.pair.b0 -= IXL; // sub  ixl ...  -= rocket.sy<8:1>
-                        tmpA.pair.b0 -= 6; // sub  6
-                        tmpA.pair.b1 = 0; // clear it so we can test for "Cy"
-                        tmpA.word += 11; // carry out from 1-byte sets "Cy" in .b1<0>
-
-                        if (tmpA.pair.b1) // jr   c,l_07B9_
-                        {
-                            // l_07B9_
-
-                            if ( 1 != hitd_dspchr_rckt(AF, E, hl) )
-                            {
-                                return;
-                            }
-                            // else ... jr   l_07B4_next_object
-                        }
-                        // else ... jr   l_07B4_next_object
-                    }
-                    else //  l_07A4 ... twin fighter
-                    {
-                        tmpA.word = mrw_sprite.posn[hl].b0 - IXL; // sub  ixl ... sprite.sx -= rocket.sx
-                        tmpA.word -= 20;
-                        tmpA.pair.b1 = 0; // clear it so we can test for "Cy"
-                        tmpA.word += 11;
-
-                        if (!tmpA.pair.b1) // jr   c,l_07B9_pre_hdl_collsn
-                        {
-                            tmpA.pair.b1 = 0;
-                            tmpA.word += 4;
-                            if (!tmpA.pair.b1) // jr   c,l_07B4_next_object
-                            {
-                                tmpA.pair.b1 = 0;
-                                tmpA.word += 11;
-
-                                if (!tmpA.pair.b1) // jr   c,l_07B9_pre_hdl_collsn
-                                {
-                                    // l_07B4_next_object
-                                    //hl += 2;
-                                    break;
-                                }
-                                // else ... jr   c,l_07B9_
-                            }
-                            else
-                            {
-                                // jr   c,l_07B4_next_object
-
-                                // l_07B4_next_object:
-
-                                //       inc  l
-                                //       inc  l
-                                //       djnz l_076A_begin_object_check
-                                hl += 2;
-                                break;
-                            }
-                        }
-
-                        if ( 1 != hitd_dspchr_rckt(AF, E, hl) )
-                        {
-                            return;
-                        }
-
-                        return; // j_07C2
+                    const int delta=(int)mrw_sprite.posn[hl].b0-IXL;
+                    const int wide=(mrw_sprite.ctrl[E].b0&8)!=0;
+                    if((delta>=-5 && delta<=5) || (wide && delta>=10 && delta<=20)) {
+                        if(hitd_dspchr_rckt(AF,E,hl)!=1 || wide) return;
                     }
                     // nothing else can go here!
                 }
@@ -1243,6 +1170,9 @@ static uint8 hitd_dspchr(uint8 AF, uint8 E, uint8 HL)
         return 0; // not jp   l_07B4_next_object
     }
 
+    capture_on_hit(HL,E==SPR_IDX_RCKT0 || E==SPR_IDX_RCKT1,AF!=0);
+    if(mrw_sprite.cclr[HL].b1==7 && HL<8 && sprt_mctl_objs[HL].state==INACTIVE) return 0;
+
     // rocket or ship collided with bug
     // ex   af,af'
     // jr   nz,l_081E
@@ -1260,7 +1190,7 @@ static uint8 hitd_dspchr(uint8 AF, uint8 E, uint8 HL)
     {
         // l_081E: handle collision with moving alien
         A = sprt_mctl_objs[ HL ].mctl_idx;
-        mctl_mpool[A].b13 = 0;
+        if(A<12) mctl_mpool[A].b13 = 0;
 
         b_bug_flyng_hits_p_round += 1;
 
@@ -1428,6 +1358,7 @@ void f_08D3(void)
 ;;---------------------------------------------------------------------------*/
 static void mctl_fltpn_dspchr(uint8 mpidx)
 {
+    if(capture_owns_motion(mpidx)) return;
     mctl_mpool[mpidx].b0D -= 1; // dec  0x0D(ix)
 
     // check for expiration of this token
@@ -1712,7 +1643,10 @@ static void mctl_fltpn_dspchr(uint8 mpidx)
 
             case 0xF4: // _0A53 (0B): capture boss diving
             {
-                break; //jp   j_090E_flite_path_init
+                capture_begin_dive(mpidx);
+                mctl_mpool[mpidx].p08.word=pHLdata+1;
+                mctl_mpool[mpidx].b0D=1;
+                return;
             }
 
             // Red alien element has left formation - use deltaX to fighter
@@ -2632,6 +2566,7 @@ FLV_MCPY( flv_d_0333      , 0x0333)
 //  FLV_MCPY(_flv_i_03d7      , 0x03D7)
 //  FLV_MCPY(_flv_i_040c      , 0x040C)
   FLV_MCPY( flv_d_0411      , 0x0411)
+  FLV_MCPY( flv_d_0454      , 0x0454)
 //  FLV_MCPY(_flv_i_0414      , 0x0414)
 //  FLV_MCPY(_flv_i_0420      , 0x0420)
 //  FLV_MCPY(_flv_i_0425      , 0x0425)

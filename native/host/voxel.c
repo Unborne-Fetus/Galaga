@@ -417,6 +417,15 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
     }
     v->scale=old; v->cx=old_w; v->cy=old_y;
 }
+static void beam_voxel(int x,int y,uint32_t color,void *user) {
+    GalagaVoxel *v=user;
+    if(v->view==COCKPIT_ACTOR) {
+        v->actor_y=(float)y;
+        v->actor_z=lane_height((float)y)+4.f;
+    }
+    box(v,(float)x,(float)y,0.f,1.f,1.f,1.f,color,ALL);
+    ++v->stats.beam_pixels;
+}
 static void render_particles(GalagaVoxel *v,uint64_t frame) {
     unsigned count=v->emitted<PARTICLES?v->emitted:PARTICLES;
     for(unsigned i=0;i<count;++i) {
@@ -482,10 +491,14 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     memset(v->depth,0,n*sizeof(*v->depth));
     for(size_t i=0;i<n;++i) v->rgb[i]=0xff030611;
     starfield(v,f);
+    v->view=pilot?COCKPIT_ACTOR:ARCADE;
+    const Motion beam_still={0};
+    set_pose(v,&beam_still,0.f,0.f);
+    galaga_beam_pixels(f,beam_voxel,v);
     uint32_t sprite[1024];
     for(unsigned i=0;i<128;i+=2) {
         int x,y,sw,sh;
-        if(pilot && i==0x62 && !(f->blast_mask&(UINT64_C(1)<<(i/2)))) continue;
+        if(pilot && (i==0x62 || (i==0x60 && f->dual_fighter)) && !(f->blast_mask&(UINT64_C(1)<<(i/2)))) continue;
         if(!galaga_sprite_pixels(f,i,sprite,&x,&y,&sw,&sh)) continue;
         for(int j=0;j<sw*sh;++j) if(sprite[j]) {
             if(i>=0x68 && i<=0x76) ++v->stats.enemy_shot_pixels;

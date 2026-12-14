@@ -9,6 +9,7 @@
  */
 #include <string.h> // malloc
 #include "galag.h"
+#include "capture.h"
 
 /*
  ** defines and typedefs
@@ -745,6 +746,7 @@ void fghtr_onscreen(void)
 
     glbls9200.restart_stage = 0;
     ds_99B9_star_ctrl[0] = 1; // 1 ... fighter on screen
+    capture_update_pair();
 
     return;
 }

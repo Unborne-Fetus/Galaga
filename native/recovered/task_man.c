@@ -25,6 +25,7 @@
  */
 #include <string.h> // memset
 #include "galag.h"
+#include "capture.h"
 #include "task_man.h"
 
 /*
@@ -282,6 +283,7 @@ void stg_init_splash(void)
 void stg_init_env(void)
 {
     uint8 B;
+    capture_reset();
 
     ds4_game_tmrs[2] = 120;
 

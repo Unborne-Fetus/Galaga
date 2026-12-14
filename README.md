@@ -80,6 +80,16 @@ Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
 The camera button mirrors Tab for touch devices. The cockpit radar marks actual
 enemy contacts by family and excludes debris and shots.
 
+## Fighter capture and rescue
+
+In one-player mode, a Boss Galaga can catch your fighter in its tractor beam.
+You can dodge the beam, or let it take one fighter and use a spare to shoot
+the carrier **while it dives**, without shooting the captive. A rescued
+fighter docks to your right and fires with you. The original-pixel view
+uses the cabinet beam tiles; the two remaster views draw the beam in voxels.
+Approach, return, and docking timings are not cycle-accurate comparisons to
+the original cabinet.
+
 ## Build and modify
 
 Use CMake 3.20+, a C11 compiler and Ninja or another CMake generator:

@@ -103,5 +103,8 @@ an original DLL or ROM image. The extractor uses only Python's standard library.
   need runtime comparison against the original. The host starfield also
   needs further latch/timing validation. High score persists on this device;
   complete arcade initials-table behavior has not been independently verified.
+- The one-player tractor beam, rescue, and paired fighter are playable and have
+  ordinary-input regressions; their movement and exact arcade timing still
+  need independent cabinet comparisons. Two-player capture is not enabled.
 - The Steam front-end menus, achievements, leaderboards and platform services
   are not part of this native reconstruction.

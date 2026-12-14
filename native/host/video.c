@@ -65,10 +65,36 @@ void galaga_star_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user) 
         draw(223-(int)(sample>>8),(int)(sample&255)+16,star_palette[s.color],user);
     }
 }
+/* The arcade beam is ten rows of six character tiles (ROM d_23A1). */
+void galaga_beam_pixels(const GalagaFrame *f,GalagaStarPixel draw,void *user) {
+    static const uint8_t glyph[10][6]={
+        {0x24,0x4e,0x4f,0x50,0x51,0x24},{0x24,0x52,0x53,0x54,0x55,0x24},
+        {0x24,0x56,0x57,0x58,0x59,0x24},{0x24,0x5a,0x5b,0x5c,0x5d,0x24},
+        {0x24,0x5e,0x5f,0x60,0x61,0x24},{0x62,0x63,0x64,0x65,0x66,0x67},
+        {0x68,0x69,0x6a,0x6b,0x6c,0x6d},{0x6e,0x6f,0x70,0x71,0x72,0x73},
+        {0x74,0x75,0x76,0x77,0x78,0x79},{0x7a,0x7b,0x7c,0x7d,0x7e,0x7f}
+    };
+    if(!f->capture_beam || f->capture_boss>=126) return;
+    if(!initialized) initialize();
+    const unsigned rows=f->capture_beam/8;
+    const unsigned shift=(unsigned)((f->number>>2)&3);
+    const int left=(f->positions[f->capture_boss]&~7)-32;
+    for(unsigned r=0;r<rows && r<10;++r) for(unsigned c=0;c<6;++c) {
+        if(glyph[r][c]==0x24) continue;
+        for(unsigned j=0;j<8;++j) for(unsigned i=0;i<8;++i) {
+            const unsigned p=pen(galaga_characters,glyph[r][c],i,j,0);
+            const unsigned idx=galaga_character_colors[(0x17+(shift?shift:1))*4+p]&15;
+            const int xx=left+(int)(c*8+i),yy=176+(int)(r*8+j);
+            if(idx!=15 && (palette[16+idx]&0xffffffu) && (unsigned)xx<GALAGA_WIDTH && (unsigned)yy<GALAGA_HEIGHT)
+                draw(xx,yy,palette[16+idx],user);
+        }
+    }
+}
 void galaga_draw(const GalagaFrame *f,uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT]) {
     if(!initialized) initialize();
     for(unsigned i=0;i<GALAGA_WIDTH*GALAGA_HEIGHT;++i) pixels[i]=0xff000000;
     galaga_star_pixels(f,flat_star,pixels);
+    galaga_beam_pixels(f,flat_star,pixels);
     uint32_t sprite[1024];
     for(unsigned i=0;i<128;i+=2) {
         int x,y,w,h;

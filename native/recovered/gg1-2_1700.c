@@ -9,6 +9,7 @@
  */
 #include <string.h> // malloc
 #include "galag.h"
+#include "capture.h"
 
 /*
  ** defines and typedefs
@@ -690,12 +691,17 @@ void f_1B65(void)
 
                 if ( b < 4 )
                 {
-                    //l_1C24_is_standby
-                    plyr_actv.bmbr_boss_cflag = 1;
-                    plyr_actv.bmbr_boss_captr = de; // 0x30 + 2 * b
-return; //HELP_ME_DEBUG
-                    // b, c: only matters for escort selection (ixl != 2)
-                    bmbr_boss_activate(de, 2, 0xFF, 0xFF, _flv_d_0454); // jp   j_1CAE ... capture boss
+                    if (capture_can_launch()) {
+                        capture_on_launch(de);
+                        bmbr_boss_activate(de,2,0xff,0xff,_flv_d_0454);
+                        return;
+                    }
+                    // Leave the noninteractive attract sequence as it was.
+                    if(glbls9200.game_state!=IN_GAME_MODE) {
+                        plyr_actv.bmbr_boss_cflag=1;
+                        plyr_actv.bmbr_boss_captr=de;
+                        return;
+                    }
                 }
                 return;
             }
@@ -809,7 +815,7 @@ return; //HELP_ME_DEBUG
 static uint8 bmbr_boss_activate(uint8 e, uint8 ixl, uint8 b, uint8 c, uint16 flv)
 {
     uint16 iy;
-    uint8 Cy, hl;
+    uint8 Cy;
 
     iy = flv;
 
@@ -881,28 +887,7 @@ static uint8 bmbr_boss_activate(uint8 e, uint8 ixl, uint8 b, uint8 c, uint16 flv
         if (1 != ixl) bmbr_boss_escort_sel(iy, 2, &idx, &flags, Cy);
     }
 
-    //l_1CE3:  if rogue fighter for this boss !STAND_BY then return
-    hl = bmbr_boss_pool[0].obj_idx & 0x07;
-
-    if (STAND_BY == sprt_mctl_objs[hl].mctl_idx)
-    {
-        // find available slot (don't know how many are occupied by escorts)
-        for (hl = 1; hl < 4; hl++) // z80 doesn't bother with this bounds check
-        {
-            if (0xFF == bmbr_boss_pool[hl].obj_idx)  break;
-        } // jr   nz,l_1CF2_while
-
-        if (hl >= 4)  return 1;
-
-        // setup A and Cy' parameters (HL, IY already loaded)
-        //  A  - object/index of captured fighter
-        //  HL - &_boss_pool[n] ... n = { 3, 6, 9  }
-        //  IY - pointer to flight vector data
-
-        // l_1D16:
-        bmbr_boss_pool[hl].obj_idx = (Cy  << 7) | (bmbr_boss_pool[0].obj_idx & 0x07);
-        bmbr_boss_pool[hl].vectr = iy;
-    }
+    // The captured fighter is already moved alongside the carrier by capture_tick.
 
     return 1;
 }
@@ -1346,6 +1331,7 @@ static void rckt_sprite_init(void)
     // rocket[n].ctrl.b0 = (two_ship << 3 ) | ship.code.b0 // TODO
     mrw_sprite.ctrl[E].b0 = 0; // normally 0 (not doubled or flipped)
     mrw_sprite.ctrl[E].b0 |= mrw_sprite.ctrl[SPR_IDX_SHIP].b0; // or   b
+    if(plyr_actv.dblfghtr) mrw_sprite.ctrl[E].b0|=8;
 
     // determine rocket sprite code based on ship sprite code
     A = mrw_sprite.cclr[SPR_IDX_SHIP].b0 & 0x07; // fighter sprite codes are $00...$07
@@ -1511,5 +1497,5 @@ static void fghtr_ctrl_inp(uint8 inbits)
     // l_1FD4_update_two_:
     if (0 == plyr_actv.dblfghtr)  return;
 
-    mrw_sprite.posn[SPR_IDX_SHIP].b0 += 0x0F; // add  a,#0x0F
+    capture_update_pair(); // Copy the second fighter at +15; leave the first fighter unchanged.
 }

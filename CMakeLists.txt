@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.4.2 LANGUAGES C)
+project(GalagaNative VERSION 0.4.3 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -37,6 +37,13 @@ if(BUILD_TESTING)
   target_link_libraries(galaga_voxel_tests PRIVATE galaga_media)
   add_test(NAME remaster_voxel_gameplay COMMAND galaga_voxel_tests)
   set_tests_properties(remaster_voxel_gameplay PROPERTIES TIMEOUT 40)
+  add_executable(galaga_capture_tests native/tests/capture_test.c)
+  target_link_libraries(galaga_capture_tests PRIVATE galaga_media)
+  add_test(NAME arcade_capture_and_rescue COMMAND
+    "${CMAKE_COMMAND}" "-DPLAYER=$<TARGET_FILE:galaga_capture_tests>"
+    "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/native/tests/capture.cmake")
+  set_tests_properties(arcade_capture_and_rescue PROPERTIES TIMEOUT 50)
   add_executable(galaga_display_tests native/tests/display_test.c)
   target_include_directories(galaga_display_tests PRIVATE native/include)
   add_test(NAME aspect_and_render_cadence COMMAND galaga_display_tests)

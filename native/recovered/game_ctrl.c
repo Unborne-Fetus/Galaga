@@ -14,6 +14,7 @@
  */
 #include <string.h> // malloc
 #include "galag.h"
+#include "capture.h"
 
 /*
  ** defines and typedefs
@@ -45,6 +46,7 @@ tstruct_b9200 glbls9200;
 static uint8 sfr_A007; // flip_screen_port=0 (not_flipped) ... (unimplemented in MAME?)
 static uint8 sfr_6820; //galaga_interrupt_enable_1_w
 static uint8 gctl_two_plyr_game;
+int gctl_is_two_player(void) { return gctl_two_plyr_game!=0; }
 static uint8 gctl_credit_cnt;
 //static uint8 ds30_susp_plyr_obj_data[0x30]; // c_player_active_switch
 
@@ -207,6 +209,7 @@ void g_init(void) // j_Game_init
 ;;-----------------------------------------------------------------------------*/
 int g_main(void)
 {
+    capture_reset();
     sfr_A007 = 0; // flip_screen_port (not_flipped) ...unimplemented in MAME?
     glbls9200.flip_screen = 0; // not_flipped
 
@@ -627,7 +630,7 @@ static int gctl_plyr_terminate(void)
         c_tdelay_3();
 
         // block if tractor beam completing
-        while (0 != task_actv_tbl_0[0x18]){;} // f_2222 (Boss starts tractor beam)
+        while (0 != task_actv_tbl_0[0x18]) // f_2222 (Boss starts tractor beam)
         {
             _updatescreen(1);
         }
@@ -1291,6 +1294,9 @@ static const uint8 gctl_point_fctrs[] =
 ;;---------------------------------------------------------------------------*/
 static int gctl_supv_stage(void)
 {
+    unsigned phase,boss,width;
+    capture_frame(&phase,&boss,&width);
+    if(phase==CAP_RESCUE) return 0;
     if (0 == task_actv_tbl_0[0x08]  // f_2916 (supervises attack waves)
            && 0 == b_bugs_actv_nbr) // count of remaining aggressors according to object state dispatcher
     {
