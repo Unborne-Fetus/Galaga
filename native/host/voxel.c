@@ -59,6 +59,24 @@ static float lane_height(float y) {
     float spacing=.0019f*(130.f-y)+.00102f*(80.f-fmaxf(20.f,fminf(132.f,y)));
     return COCKPIT_EYE_Z+fminf(.225f,spacing)*(COCKPIT_EYE_Y-y);
 }
+/* The cockpit projects every board row at a different elevation. Reverse
+   that same monotone surface; pointer coordinates are normalized canvas UV. */
+int galaga_voxel_pointer_field(const GalagaVoxel *v,float u,float t,unsigned *x,unsigned *y) {
+    if(!v||!x||!y||!v->w||!v->h||v->focal<=0.f||!(u>=0.f&&u<=1.f&&t>=0.f&&t<=1.f))return 0;
+    const float sx=u*v->w,sy=t*v->h,cy=v->h*.44f;
+    float lo=0.f,hi=253.f;
+    for(unsigned i=0;i<16;++i) {
+        const float mid=(lo+hi)*.5f,d=COCKPIT_EYE_Y-mid;
+        const float projected=cy+(COCKPIT_EYE_Z-lane_height(mid))*v->focal/d;
+        if(projected<sy)lo=mid;else hi=mid;
+    }
+    const float row=(lo+hi)*.5f;
+    const float col=v->pilot+(sx-v->w*.5f)*(COCKPIT_EYE_Y-row)/v->focal;
+    // Arcade sprite registers store the center with an 8/32-pixel offset.
+    *x=(unsigned)lroundf(fminf(238.f,fmaxf(2.f,col+8.f)));
+    *y=(unsigned)lroundf(row+32.f);
+    return 1;
+}
 static Vec pivot_ship(const GalagaVoxel *v,Vec p) {
     float x=p.x-v->pivot_x,y=p.y-v->pivot_y,z=p.z;
     float bx=x*v->cos_bank+z*v->sin_bank,bz=z*v->cos_bank-x*v->sin_bank;

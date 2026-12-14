@@ -9,6 +9,7 @@
  */
 #include <string.h> // malloc
 #include "galag.h"
+#include "galaga_native.h"
 #include "capture.h"
 
 /*
@@ -1440,6 +1441,8 @@ static void rckt_sprite_init(void)
     // rocket attribute: <7> orientation, <6> flipY, <5> flipX, <2:1> displacement
     *pushDE = A | C; // or   c
 
+    galaga_pointer_rocket_launch((E-SPR_IDX_RCKT0)/2,mrw_sprite.posn[E].b0,
+        mrw_sprite.posn[E].b1+256u*(mrw_sprite.ctrl[E].b1&1u));
     sprt_mctl_objs[E].state = BOMB; // ld   (hl),#6
 
     b_9AA0[0x0F] = 1; // sound-fx count/enable, shot-sound

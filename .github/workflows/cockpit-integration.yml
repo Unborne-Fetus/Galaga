@@ -1,0 +1,46 @@
+name: Verify combined Galaga cockpit and cabinet
+on:
+  push:
+    branches: [preview/combined-cockpit]
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.19'
+          actions-cache-folder: emsdk-cache
+      - run: |
+          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/web --parallel 3
+          ctest --test-dir build/web --output-on-failure
+      - run: |
+          python -m pip install -r native/tests/requirements-web.txt
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Test the combined cabinet in Chromium
+        run: |
+          mkdir -p build/combined/play
+          cp docs/index.html build/combined/
+          cp build/web/{galaga.js,galaga.wasm,galaga-build.json} build/combined/play/
+          python -m http.server 4173 --bind 127.0.0.1 --directory build/combined > build/http.log 2>&1 &
+          trap 'kill "$!"' EXIT
+          python native/tests/browser_cabinet.py http://127.0.0.1:4173
+          python native/tests/browser_cockpit_pointer.py http://127.0.0.1:4173
+          python native/tests/browser_cockpit_explosion.py http://127.0.0.1:4173
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Galaga-Combined-Cockpit-Evidence
+          path: |
+            build/cabinet-check/
+            build/pointer-check/
+            build/explosion-check/
+            build/http.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Combined-Cockpit-Web
+          path: build/combined/

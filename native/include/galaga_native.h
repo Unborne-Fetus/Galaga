@@ -24,6 +24,10 @@ typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 /* Run recovered game functions; callback returns zero to close the game. */
 int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
+/* One visual-host aim request, never used by default desktop/arcade input. */
+void galaga_set_pointer_aim(unsigned x,unsigned y);
+void galaga_pointer_rocket_launch(unsigned slot,unsigned x,unsigned y);
+int galaga_pointer_rocket_step(unsigned slot,int y,int *x);
 void galaga_set_saved_best(unsigned score);
 void galaga_set_score_table(const GalagaScore *scores);
 const GalagaScore *galaga_get_score_table(void);
