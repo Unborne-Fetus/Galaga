@@ -27,6 +27,6 @@ with tempfile.TemporaryDirectory(prefix='Galaga update ') as root:
                 break
         time.sleep(.1)
     else:
-        raise AssertionError('The replacement did not restart and finish cleanup')
+        raise AssertionError('The replacement did not restart and finish cleanup: ' + (directory / 'apply.log').read_text(errors='replace'))
     assert target.read_bytes() == source.read_bytes(), 'Installed executable differs'
     print('WINDOWS UPDATE PASS: replaced and restarted the disposable copy')

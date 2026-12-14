@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <wincrypt.h>
 #include <stdio.h>
 #include <wchar.h>
 #include "galaga_updates.h"
@@ -13,10 +14,16 @@ static HANDLE launch(const wchar_t *mode,const char *tag) {
     static const wchar_t suffix[]=L"\\WindowsPowerShell\\v1.0\\powershell.exe";
     if(!len || len+sizeof suffix/sizeof *suffix>=MAX_PATH)return NULL;
     wcscat(shell,suffix);
-    wchar_t cmd[16384];
+    wchar_t script[8192], encoded[24000], cmd[24600];
+    int characters=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,galaga_windows_update_script,
+                                       -1,script,sizeof script/sizeof *script);
+    if(characters<2)return NULL;
+    DWORD enc_len=sizeof encoded/sizeof *encoded;
+    if(!CryptBinaryToStringW((const BYTE *)script,(DWORD)((characters-1)*sizeof *script),
+                           CRYPT_STRING_BASE64|CRYPT_STRING_NOCRLF,encoded,&enc_len))return NULL;
     int written=swprintf(cmd,sizeof cmd/sizeof *cmd,
-        L"\"%ls\" -NoProfile -NonInteractive -WindowStyle Hidden -Command \"%hs\"",shell,galaga_windows_update_script);
-    if(written<0||written>=16384)return NULL;
+        L"\"%ls\" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand %ls",shell,encoded);
+    if(written<0||written>=24600)return NULL;
     if(swprintf(pid,sizeof pid/sizeof *pid,L"%lu",(unsigned long)GetCurrentProcessId())<0 ||
        !MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,tag,-1,tagw,GALAGA_TAG_CAP))return NULL;
     if(!SetEnvironmentVariableW(L"GALAGA_UPDATE_MODE",mode))return NULL;
@@ -25,7 +32,25 @@ static HANDLE launch(const wchar_t *mode,const char *tag) {
         SetEnvironmentVariableW(L"GALAGA_UPDATE_PID",pid) &&
         SetEnvironmentVariableW(L"GALAGA_UPDATE_TAG",tagw);
     PROCESS_INFORMATION process={0}; STARTUPINFOW startup={0};startup.cb=sizeof startup;
-    if(ok)ok=CreateProcessW(shell,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,NULL,&startup,&process);
+#ifdef GALAGA_UPDATE_TEST
+    SECURITY_ATTRIBUTES inheritable={sizeof inheritable,NULL,TRUE};
+    HANDLE err=GetStdHandle(STD_ERROR_HANDLE), output=NULL;
+    HANDLE input=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                              &inheritable,OPEN_EXISTING,0,NULL);
+    BOOL inherit=err&&err!=INVALID_HANDLE_VALUE&&input!=INVALID_HANDLE_VALUE&&
+        DuplicateHandle(GetCurrentProcess(),err,GetCurrentProcess(),&output,0,TRUE,DUPLICATE_SAME_ACCESS);
+    if(inherit) {
+        startup.dwFlags=STARTF_USESTDHANDLES; startup.hStdInput=input;
+        startup.hStdOutput=output; startup.hStdError=output;
+    }
+#else
+    const BOOL inherit=FALSE;
+#endif
+    if(ok)ok=CreateProcessW(shell,cmd,NULL,NULL,inherit,CREATE_NO_WINDOW,NULL,NULL,&startup,&process);
+#ifdef GALAGA_UPDATE_TEST
+    if(output)CloseHandle(output);
+    if(input!=INVALID_HANDLE_VALUE)CloseHandle(input);
+#endif
     SetEnvironmentVariableW(L"GALAGA_UPDATE_MODE",NULL);
     SetEnvironmentVariableW(L"GALAGA_UPDATE_TARGET",NULL);
     SetEnvironmentVariableW(L"GALAGA_UPDATE_STAGED",NULL);

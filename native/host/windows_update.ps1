@@ -14,6 +14,7 @@ if ($env:GALAGA_UPDATE_MODE -eq 'apply') {
         Start-Process -FilePath $target -WorkingDirectory ([IO.Path]::GetDirectoryName($target))
     } catch {
         $errorText = $_.Exception.Message
+        [Console]::Error.WriteLine($errorText)
         if ($replaced -and [IO.File]::Exists($backup)) {
             try { [IO.File]::Replace($backup, $target, $null) } catch {
                 $errorText += (' Backup retained at ' + $backup)
@@ -65,6 +66,7 @@ try {
     }
     exit 0
 } catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
     Remove-Item -LiteralPath $staged -ErrorAction SilentlyContinue
     exit 1
 } finally {
