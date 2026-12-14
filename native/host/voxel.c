@@ -543,11 +543,11 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         // arcade cannon angular. Only the tip corners have a small chamfer.
         v->view=COCKPIT_CANNON;
         cannon_span(v,273.f,9.1f,218.f,9.1f,0.f,0xffe9efff);
-        cannon_span(v,218.f,18.8f,187.5f,18.8f,2.6f,0xffed2542);
-        cannon_span(v,187.5f,18.8f,186.5f,17.9f,2.6f,0xffed2542);
+        cannon_span(v,218.f,21.5f,186.0f,21.5f,3.4f,0xffed2542);
+        cannon_span(v,186.f,21.5f,185.f,20.6f,3.4f,0xffed2542);
         if(frame->number<v->flash) {
-            panel_quad(v,(Vec){109.5f,186.2f,7.4f},(Vec){110.5f,181.5f,7.4f},
-                         (Vec){113.5f,181.5f,7.4f},(Vec){114.5f,186.2f,7.4f},0xffffefbf);
+            panel_quad(v,(Vec){109.5f,184.7f,8.2f},(Vec){110.5f,180.f,8.2f},
+                         (Vec){113.5f,180.f,8.2f},(Vec){114.5f,184.7f,8.2f},0xffffefbf);
         }
         v->view=ARCADE;
         ++v->stats.cockpit_mounts;
