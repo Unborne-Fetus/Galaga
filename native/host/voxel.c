@@ -530,9 +530,9 @@ static void console(GalagaVoxel *v,const GalagaFrame *frame) {
         // Larger silhouette with a longer red cap, keeping the low profile.
         v->view=COCKPIT_CANNON;
         cannon_span(v,273.f,9.5f,218.f,8.6f,0xffe9efff);
-        cannon_span(v,218.f,8.6f,214.5f,12.2f,0xffed2542);
-        cannon_span(v,214.5f,12.2f,193.5f,12.2f,0xffed2542);
-        cannon_span(v,193.5f,12.2f,189.f,9.f,0xffed2542);
+        cannon_span(v,218.f,8.6f,214.5f,15.3f,0xffed2542);
+        cannon_span(v,214.5f,15.3f,193.5f,15.3f,0xffed2542);
+        cannon_span(v,193.5f,15.3f,189.f,11.3f,0xffed2542);
         if(frame->number<v->flash) {
             panel_quad(v,(Vec){109.5f,188.7f,4.8f},(Vec){110.5f,184.f,4.8f},
                          (Vec){113.5f,184.f,4.8f},(Vec){114.5f,188.7f,4.8f},0xffffefbf);
