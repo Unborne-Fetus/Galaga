@@ -14,17 +14,19 @@ def main():
     if not exe.is_file(): raise ValueError('Build the native player first')
     if exe.suffix.lower()=='.exe' and exe.read_bytes()[:2]!=b'MZ': raise ValueError('Invalid Windows executable')
     root=Path(__file__).resolve().parents[2]
-    instructions=('GALAGA native reconstruction — experimental\n\n'
-        f'Extract the ZIP and run {exe.name}. No ROM, Unity, Steam installation or extra game files are needed.\n'
-        'Linux builds require SDL2 (Debian/Ubuntu: libsdl2-2.0-0).\n\n'
-        'Enter: start (adds a credit automatically)\nLeft/Right or A/D: move\n'
-        'Space or J: fire\nX: hold for autofire\n5: insert a credit\n'
-        'Esc or P: pause menu\nUp/Down and Enter: select menu items\nTab: switch camera\nM: mute\nF11: fullscreen\n\n'
-        'Game code is recovered C, compiled for your CPU. There is no CPU emulator.\n'
-        'Startup and scripted gameplay, decoded graphics and generated PCM audio are tested.\n'
-        'Full arcade timing/parity, all stages and capture/rescue remain under validation.\n'
-        'The HUD high score lasts for the running session; initials entry and persistent scores are unfinished.\n\n'
-        'Check for Updates in the pause menu for availability, or visit https://github.com/Unborne-Fetus/Galaga/releases\n')
+    instructions=('GALAGA remaster preview\n\n'
+        f'Extract the ZIP and run {exe.name}. No external ROM, Unity or Steam installation is needed.\n'
+        'Linux packages require SDL2 (Debian/Ubuntu: libsdl2-2.0-0) and glibc 2.39 or newer.\n\n'
+        'Enter: start / Left or Right (A or D): move / Space or J: fire\n'
+        'X: hold for autofire / 5: insert a credit / M: mute / F11: fullscreen\n'
+        'Esc or P: pause / Up, Down and Enter: select menu items\n'
+        'Tab: overhead or cockpit / F2: original pixels or overhead voxels\n'
+        'Controller: D-pad or stick to move, south button to fire, west to autofire,\n'
+        'Start to start/pause, and Back to change cameras.\n\n'
+        'High score, camera, arcade graphics and mute are saved on this device.\n'
+        'Original initials entry and full arcade parity are still being validated.\n\n'
+        'The in-game check looks for public releases only, not private previews.\n'
+        'https://github.com/Unborne-Fetus/Galaga/releases\n')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(args.output,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as archive:
         archive.write(exe,exe.name)
