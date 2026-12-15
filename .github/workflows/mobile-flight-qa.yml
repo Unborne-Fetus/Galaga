@@ -1,0 +1,56 @@
+name: Galaga mobile flight QA
+on:
+  push:
+    branches: [web-mobile-flight-qa]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.19'
+          actions-cache-folder: emsdk-cache
+      - name: Build browser game
+        run: |
+          emcmake cmake -S . -B build/web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/web --parallel 3
+          cp native/web/index.html build/web/index.html
+          ctest --test-dir build/web --output-on-failure
+      - name: Install headless Chromium
+        run: |
+          python -m pip install -r native/tests/requirements-web.txt
+          python -m playwright install --with-deps chromium
+      - name: Stage exact production page and binaries
+        run: |
+          mkdir -p build/pages/play
+          cp docs/index.html build/pages/
+          cp docs/play/{index.html,NOTICES.md} build/pages/play/
+          cp build/web/{galaga.js,galaga.wasm,galaga-build.json} build/pages/play/
+      - name: Test desktop controls and real phone gestures
+        shell: bash
+        run: |
+          python -m http.server 4173 --bind 127.0.0.1 --directory build/web >/tmp/galaga-web.log 2>&1 &
+          a=$!
+          python -m http.server 4174 --bind 127.0.0.1 --directory build/pages >/tmp/galaga-pages.log 2>&1 &
+          b=$!
+          trap 'kill "$a" "$b"' EXIT
+          python native/tests/browser_smoke.py http://127.0.0.1:4173
+          python native/tests/touch_browser.py http://127.0.0.1:4174/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Galaga-Mobile-Checks
+          path: |
+            build/browser-check/
+            build/touch-browser/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Galaga-Mobile-Tested-Pages
+          path: build/pages/

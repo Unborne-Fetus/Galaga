@@ -9,6 +9,7 @@
  */
 #include <string.h> // malloc
 #include "galag.h"
+#include "galaga_native.h"
 #include "capture.h"
 
 /*
@@ -518,6 +519,7 @@ static const uint8 task_enable_def[32] =
 ;;---------------------------------------------------------------------------*/
 void g_mssl_init(void)
 {
+    galaga_mobile_rocket_reset();
     uint8 B, C, D, E;
 
     D = 0x09; // rocket color code (blue head)

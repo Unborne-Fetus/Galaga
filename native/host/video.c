@@ -127,7 +127,18 @@ void galaga_draw(const GalagaFrame *f,uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT
                 pixels[(y+sy)*GALAGA_WIDTH+x+sx]=sprite[sy*w+sx];
         }
     }
+    for(unsigned i=0;i<f->mobile_rocket_count;++i) {
+        int x,y,w,h;
+        if(!galaga_mobile_rocket_pixels(&f->mobile_rockets[i],sprite,&x,&y,&w,&h)) continue;
+        for(int sy=0;sy<h;++sy) for(int sx=0;sx<w;++sx)
+            if(sprite[sy*w+sx] && (unsigned)(x+sx)<GALAGA_WIDTH && (unsigned)(y+sy)<GALAGA_HEIGHT)
+                pixels[(y+sy)*GALAGA_WIDTH+x+sx]=sprite[sy*w+sx];
+    }
     draw_hud(f,pixels);
+}
+int galaga_mobile_rocket_pixels(const GalagaMobileRocket *rocket,uint32_t out[1024],int *x,int *y,int *w,int *h) {
+    const GalagaFrame tile={.sprites=rocket->code,.positions=rocket->pos,.attributes=rocket->attr};
+    return galaga_sprite_pixels(&tile,0,out,x,y,w,h);
 }
 int galaga_sprite_pixels(const GalagaFrame *f,unsigned i,uint32_t out[1024],int *x,int *y,int *w,int *h) {
     if(i>=128 || (i&1) || (f->attributes[i+1]&2)) return 0;

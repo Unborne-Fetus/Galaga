@@ -16,6 +16,9 @@ static GalagaFrameCallback frame_callback;
 static void *callback_user;
 static jmp_buf game_exit;
 static unsigned input_keys, previous_keys;
+static int touch_target=-1,touch_was_down;
+void galaga_set_touch_target(int x) { touch_target=x>=0&&x<=240?x:-1; }
+int galaga_touch_target(void) { return touch_target; }
 static uint64_t frame_number;
 static unsigned star_phase;
 static int pending_start;
@@ -150,6 +153,7 @@ unsigned galaga_get_stage(void) { return plyr_actv.stg_ct; }
 unsigned galaga_get_two_player(void) { return (unsigned)gctl_is_two_player(); }
 unsigned galaga_get_player_x(void) { return sprite_pos[SPR_IDX_SHIP]; }
 unsigned galaga_get_shots(void) { return plyr_actv.shot_ct; }
+unsigned galaga_get_initials_entry(void) { return initials_entry; }
 void galaga_sound_write(unsigned reg, uint8_t value) { if(reg<32) galaga_sound_registers[reg]=value&15; }
 void pengo_sound_w(int reg, int value) { galaga_sound_write((unsigned)reg,(uint8_t)value); }
 void c_io_cmd_wait(void) { /* Recovered routine only invokes the startup test sound. */ }
@@ -174,6 +178,9 @@ static void update_input(void) {
     if(input_keys&GALAGA_LEFT) io_input[1]&=(uint8_t)~8;
     if(input_keys&GALAGA_RIGHT) io_input[1]&=(uint8_t)~2;
     if((pressed&GALAGA_FIRE) || ((input_keys&GALAGA_AUTO_FIRE) && frame_number%8==0)) io_input[1]&=(uint8_t)~16;
+    const int touch_down=touch_target>=0 && glbls9200.game_state==IN_GAME_MODE && !initials_entry;
+    if(touch_down && (!touch_was_down || frame_number%8==0)) io_input[1]&=(uint8_t)~16;
+    touch_was_down=touch_down;
     // A browser tap may arrive between recovered fire-task polls. Leave
     // one bounded aim request active until a real rocket slot consumes it.
     if(aim_ticks && aim_x) { io_input[1]&=(uint8_t)~16; --aim_ticks; }
@@ -186,6 +193,8 @@ int _updatescreen(int blocking) {
     GalagaFrame frame={frame_number,glbls9200.game_state,plyr_actv.stg_ct,
         plyr_actv.fghtrs_resv,b_bugs_actv_nbr,plyr_actv.shot_ct,plyr_actv.hit_ct,
         tiles,colors,sprite_code,sprite_pos,sprite_ctrl,star_regs,0,0,score_from_tiles(0x3ed),0,0,0,plyr_actv.dblfghtr,plyr_actv.plyr_nbr,(unsigned)gctl_is_two_player(),star_phase,initials_entry,board_revision,0};
+    if(frame.game_state!=GALAGA_PLAYING) galaga_mobile_rocket_reset();
+    frame.mobile_rockets=galaga_mobile_rockets(&frame.mobile_rocket_count);
     capture_frame(&frame.capture_stage,&frame.capture_boss,&frame.capture_beam);
     for(unsigned i=0;i<128;i+=2) {
         unsigned state=sprt_mctl_objs[i].state;
@@ -213,12 +222,13 @@ int _updatescreen(int blocking) {
 
 int galaga_run(GalagaFrameCallback callback, void *user) {
     frame_callback=callback; callback_user=user;
+    touch_target=-1; touch_was_down=0; galaga_mobile_rocket_reset();
     input_keys=previous_keys=0; frame_number=0; pending_start=0; star_phase=22u*256u;
     board_revision=initials_entry=0; aim_x=aim_y=aim_ticks=0;
     memset(pointer_rockets,0,sizeof pointer_rockets);
     io_input[0]=0; io_input[1]=io_input[2]=255;
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));
-    if(setjmp(game_exit)) return 0;
+    if(setjmp(game_exit)) { galaga_mobile_rocket_dispose(); return 0; }
     cpu0_init(); cpu1_init(); cpu2_init();
     cpu0_post(); g_init(); restore_best();
     for(;;) g_main();
