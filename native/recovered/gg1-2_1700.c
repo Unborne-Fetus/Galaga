@@ -1343,7 +1343,9 @@ void f_1F04(void)
     {
         return;
     }
-    rckt_sprite_init();
+    if(galaga_touch_target()>=0 && glbls9200.game_state==IN_GAME_MODE) {
+        if(mrw_sprite.posn[SPR_IDX_SHIP].b0) galaga_mobile_rocket_spawn();
+    } else rckt_sprite_init();
 }
 
 /*=============================================================================
@@ -1360,7 +1362,7 @@ void f_1F04(void)
 static void rckt_sprite_init(void)
 {
     uint8 *pushDE; // pointer to rocket attribute fighter 1 or 2
-    uint8 A, C, E;
+    uint8 E;
 
     if (0 == mrw_sprite.posn[SPR_IDX_RCKT0].b0)
     {
@@ -1381,6 +1383,12 @@ static void rckt_sprite_init(void)
         return; // ret  nz ... no rocket available
     }
 
+    galaga_rocket_spawn_into(E,pushDE,1);
+}
+
+void galaga_rocket_spawn_into(uint8 E,uint8 *pushDE,int pointer)
+{
+    uint8 A,C;
     // l_1F1E:
 
     // bit  2,(hl)                                ; no idea
@@ -1441,7 +1449,7 @@ static void rckt_sprite_init(void)
     // rocket attribute: <7> orientation, <6> flipY, <5> flipX, <2:1> displacement
     *pushDE = A | C; // or   c
 
-    galaga_pointer_rocket_launch((E-SPR_IDX_RCKT0)/2,mrw_sprite.posn[E].b0,
+    if(pointer) galaga_pointer_rocket_launch((E-SPR_IDX_RCKT0)/2,mrw_sprite.posn[E].b0,
         mrw_sprite.posn[E].b1+256u*(mrw_sprite.ctrl[E].b1&1u));
     sprt_mctl_objs[E].state = BOMB; // ld   (hl),#6
 
@@ -1476,6 +1484,13 @@ void f_1F85(void)
            ld   h,#>ds3_99B5_io_input                 ; set the MSB
            ld   a,(hl)
      */
+    const int touch=galaga_touch_target();
+    if(touch>=0 && glbls9200.game_state==IN_GAME_MODE && mrw_sprite.posn[SPR_IDX_SHIP].b0) {
+        const int hi=plyr_actv.dblfghtr?0xD1:0xE1;
+        mrw_sprite.posn[SPR_IDX_SHIP].b0=(uint8)(touch<0x12?0x12:touch>hi?hi:touch);
+        if(plyr_actv.dblfghtr) capture_update_pair();
+        return;
+    }
     A = io_input[1];
 
     fghtr_ctrl_inp(A);

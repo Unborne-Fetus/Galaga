@@ -14,6 +14,7 @@ typedef struct GalagaVoxelStats {
 GalagaVoxel *galaga_voxel_create(void);
 void galaga_voxel_destroy(GalagaVoxel *v);
 /* Transparent pixels remain zero in the decoded sprite and HUD layers. */
+int galaga_mobile_rocket_pixels(const GalagaMobileRocket *rocket,uint32_t out[1024],int *x,int *y,int *w,int *h);
 int galaga_sprite_pixels(const GalagaFrame *f, unsigned slot, uint32_t out[1024],
                          int *x, int *y, int *width, int *height);
 typedef void (*GalagaStarPixel)(int x, int y, uint32_t color, void *user);

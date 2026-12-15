@@ -72,6 +72,18 @@ main>header,main>p,main>footer,main>nav{display:none}
  @media(orientation:portrait){body.game-running #screen{height:auto;width:min(100%,calc(max(132px,100svh - 94px) * 7 / 9))}}
  @media(max-height:430px){body.game-running #screen{height:max(110px,calc(100svh - 48px))}body.game-running nav button{min-height:34px}}
 }
+
+/* On phones the entire playfield is the control surface. Pause and score
+   overlays remain usable, but the old toolbar never overlays play. */
+canvas{touch-action:none}
+@media(pointer:coarse){
+  main>nav,main>header,main>p,main>footer{display:none!important}
+  main{padding:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center}
+  #screen,body.game-running #screen{height:100svh;margin:0 auto}
+  @media(orientation:portrait){
+    #screen,body.game-running #screen{height:auto;width:min(100%,calc(100svh * 7 / 9));aspect-ratio:7/9}
+  }
+}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
@@ -301,7 +313,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     cockpitBlast.hidden=false;refreshCrosshair();
     blastTimer=setTimeout(stopCockpitBlast,560);
   },
-  galagaPlaying(active){playing=active;document.body.classList.toggle('game-running',active);if(!active)stopCockpitBlast();refreshCrosshair();document.querySelector('#start-two').hidden=active;},
+  galagaPlaying(active){playing=active;if(!active)releaseFlightTouch();document.body.classList.toggle('game-running',active);if(!active)stopCockpitBlast();refreshCrosshair();document.querySelector('#start-two').hidden=active;},
   galagaShowScores(open){
     scoreVisible=open;refreshCrosshair();
     if(open)stopCockpitBlast();
@@ -400,6 +412,64 @@ canvas.addEventListener('click',event=>{
       Math.hypot(event.clientX-lastTouchAction.x,event.clientY-lastTouchAction.y)<12)return;
   actOnCanvas(event);
 });
+
+// A real touch owns steering and fire only while it is held. This handler
+// never translates a mouse/gamepad action into the mobile variant.
+let flightTouch=null, recentFlightTouch=0;
+function releaseFlightTouch(){
+  if(!flightTouch)return;
+  flightTouch=null;recentFlightTouch=performance.now();
+  Module._galaga_web_touch?.(0,0);
+}
+function setFlightTouch(event){
+  const rect=canvas.getBoundingClientRect();
+  const lane=Math.min(rect.width,rect.height*224/288);
+  if(lane>0)Module._galaga_web_touch?.(Math.max(0,Math.min(1,
+    (event.clientX-rect.left-(rect.width-lane)/2)/lane)),1);
+}
+canvas.addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='touch'||!event.isTrusted||!running||!playing||
+     !pauseMenu.hidden||scoreVisible||!Module._galaga_web_touch)return;
+  event.preventDefault();
+  if(flightTouch){
+    if(flightTouch.id!==event.pointerId){
+      const entering=flightTouch.initials;
+      releaseFlightTouch();
+      if(entering)pulse(8);else togglePause();
+    }
+    return;
+  }
+  const initials=Boolean(Module._galaga_get_initials_entry?.());
+  flightTouch={id:event.pointerId,x:event.clientX,initials,moved:false};
+  canvas.setPointerCapture(event.pointerId);
+  if(!initials)setFlightTouch(event);
+},{passive:false});
+canvas.addEventListener('pointermove',event=>{
+  if(flightTouch?.id!==event.pointerId)return;
+  event.preventDefault();
+  if(!flightTouch.initials)setFlightTouch(event);
+  else if(Math.abs(event.clientX-flightTouch.x)>=24){
+    pulse(event.clientX<flightTouch.x?1:2);
+    flightTouch.x=event.clientX;flightTouch.moved=true;
+  }
+},{passive:false});
+for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>{
+  if(flightTouch?.id!==event.pointerId)return;
+  const next=kind==='pointerup'&&flightTouch.initials&&!flightTouch.moved;
+  releaseFlightTouch();
+  if(event.cancelable)event.preventDefault();
+  event.stopImmediatePropagation();
+  if(next)pulse(4);
+},{capture:true,passive:false});
+canvas.addEventListener('click',event=>{
+  if((event.sourceCapabilities?.firesTouchEvents||performance.now()-recentFlightTouch<500) &&
+     recentFlightTouch>0 && performance.now()-recentFlightTouch<500){
+    event.preventDefault();event.stopImmediatePropagation();
+  }
+},true);
+window.addEventListener('blur',releaseFlightTouch);
+window.addEventListener('pagehide',releaseFlightTouch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseFlightTouch();});
 for(const button of document.querySelectorAll('[data-key]')){
   const key=Number(button.dataset.key);
   button.addEventListener('pointerdown',event=>{if(!running)return;event.preventDefault();button.setPointerCapture(event.pointerId);keys|=key;Module._galaga_web_input(keys|gamepadKeys);});
@@ -411,7 +481,7 @@ function pulse(mask){
   Module._galaga_web_input(keys|gamepadKeys);
 }
 function switchView(){pulse(64);}
-function togglePause(){keys=gamepadKeys=0;pulse(128);}
+function togglePause(){releaseFlightTouch();keys=gamepadKeys=0;pulse(128);}
 function pollGamepad(){
   if(!running)return;
   requestAnimationFrame(pollGamepad);

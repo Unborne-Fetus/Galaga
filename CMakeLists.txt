@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GalagaNative VERSION 0.5.15 LANGUAGES C)
+project(GalagaNative VERSION 0.5.16 LANGUAGES C)
 option(GALAGA_BUILD_PLAYER "Build the SDL desktop/browser player" ON)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -45,6 +45,9 @@ if(BUILD_TESTING)
   add_executable(galaga_pointer_tests native/tests/cockpit_pointer_test.c)
   target_link_libraries(galaga_pointer_tests PRIVATE galaga_media)
   add_test(NAME cockpit_pointer_rocket_collision COMMAND galaga_pointer_tests)
+  add_executable(galaga_touch_flight_tests native/tests/touch_flight_test.c)
+  target_link_libraries(galaga_touch_flight_tests PRIVATE galaga_game)
+  add_test(NAME mobile_drag_unlimited_fire COMMAND galaga_touch_flight_tests)
   set_tests_properties(remaster_voxel_gameplay PROPERTIES TIMEOUT 40)
   add_executable(galaga_capture_tests native/tests/capture_test.c)
   target_link_libraries(galaga_capture_tests PRIVATE galaga_media)
@@ -185,7 +188,7 @@ if(GALAGA_BUILD_PLAYER)
       VERBATIM)
     target_link_options(galaga PRIVATE -sASYNCIFY -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1
       -sASYNCIFY_STACK_SIZE=65536
-      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_two_player','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input','_galaga_web_point_fire','_galaga_web_resize','_galaga_get_view','_galaga_get_rendered_frames','_galaga_local_score_points','_galaga_local_score_initials']"
+      "-sEXPORTED_FUNCTIONS=['_main','_galaga_get_frame','_galaga_get_stage','_galaga_get_two_player','_galaga_get_player_x','_galaga_get_shots','_galaga_web_input','_galaga_web_touch','_galaga_get_active_mobile_shots','_galaga_get_initials_entry','_galaga_web_point_fire','_galaga_web_resize','_galaga_get_view','_galaga_get_rendered_frames','_galaga_local_score_points','_galaga_local_score_initials']"
       "-sEXPORTED_RUNTIME_METHODS=['callMain']" -sENVIRONMENT=web)
   elseif(MSVC)
     set_property(TARGET galaga PROPERTY MSVC_RUNTIME_LIBRARY MultiThreaded)

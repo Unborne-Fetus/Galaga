@@ -206,6 +206,10 @@ static void apply_web_size(void) {
 #ifdef __EMSCRIPTEN__
 static int web_point_pending;
 static float web_point_u,web_point_v;
+static int web_touch_target=-1;
+void galaga_web_touch(float u,int held) {
+    web_touch_target=held && u>=0.f && u<=1.f ? 8+(int)(u*224.f+.5f) : -1;
+}
 void galaga_web_point_fire(float u,float v) {
     if(!web_playing||!cockpit||paused||scores_visible||!(u>=0.f&&u<=1.f&&v>=0.f&&v<=1.f))return;
     web_point_u=u;web_point_v=v;web_point_pending=1;
@@ -216,7 +220,7 @@ void galaga_web_input(unsigned keys) { web_presses|=keys&~web_keys;web_keys=keys
 static void show_pause(int show) {
     paused=show;
 #ifdef __EMSCRIPTEN__
-    if(show){web_point_pending=0;galaga_set_pointer_aim(0,0);}
+    if(show){web_point_pending=0;web_touch_target=-1;galaga_set_touch_target(-1);galaga_set_pointer_aim(0,0);}
 #endif
     if(show) save_profile();
     if(audio) SDL_ClearQueuedAudio(audio);
@@ -633,6 +637,7 @@ static int tick(const GalagaFrame *f,void *unused) {
     if(player_blast && !web_player_blast && cockpit && !paused && !scores_visible)
         EM_ASM({if(Module.galagaCockpitExplosion)Module.galagaCockpitExplosion();});
     web_player_blast=player_blast;
+    galaga_set_touch_target(playing && f->stage && !paused && !scores_visible && !f->initials_entry?web_touch_target:-1);
     unsigned target_x=0,target_y=0;
     if(!playing || !f->stage || paused || scores_visible || !cockpit || !f->positions[0x62])
         galaga_set_pointer_aim(0,0);

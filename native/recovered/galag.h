@@ -427,6 +427,7 @@ extern sprt_mctl_obj_t sprt_mctl_objs[];
 /* gg1-2_1700.c */
 extern sprt_regs_t mrw_sprite;
 extern uint8 b_92A4_rockt_attribute[];
+void galaga_rocket_spawn_into(uint8 slot,uint8 *velocity,int pointer);
 extern uint8 b_92C0_0[];
 extern bmbr_boss_slot_t bmbr_boss_pool[];
 extern r16_t bomb_hrates[];

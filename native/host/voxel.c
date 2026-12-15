@@ -781,6 +781,19 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
         } else v->view=m==&still?ARCADE:ARCADE_ACTOR;
         pixel_layer(v,sprite,x,y,sw,sh);
     }
+    for(unsigned i=0;i<f->mobile_rocket_count;++i) {
+        int x,y,sw,sh;
+        if(!galaga_mobile_rocket_pixels(&f->mobile_rockets[i],sprite,&x,&y,&sw,&sh)) continue;
+        for(int j=0;j<sw*sh;++j) if(sprite[j]) ++v->stats.player_shot_pixels;
+        ++v->stats.actors;
+        if(pilot) v->stats.cockpit_player_bolts+=(unsigned)cockpit_bolts(v,sprite,x,y,sw,sh,0);
+        else {
+            const Motion still={0};
+            v->view=ARCADE;
+            set_pose(v,&still,x+sw*.5f,y+sh*.5f);
+            pixel_layer(v,sprite,x,y,sw,sh);
+        }
+    }
     v->view=pilot?COCKPIT:ARCADE;
     render_particles(v,f->number);
     // The cabinet's text and life icons stay readable in both modes.
