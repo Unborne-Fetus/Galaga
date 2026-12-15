@@ -7,6 +7,7 @@
 #include "render_budget.h"
 #ifdef _WIN32
 #include <windows.h>
+#include "report_windows.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -497,6 +498,15 @@ static int tick(const GalagaFrame *f,void *unused) {
                     if(key==SDLK_ESCAPE || key==SDLK_p) toggle_scores();
                     continue;
                 }
+#ifdef _WIN32
+                if(key==SDLK_n && !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)) &&
+                   f->game_state==GALAGA_PLAYING && !f->initials_entry && !smoke) {
+                    presses=web_keys=web_presses=0;
+                    if(!paused)show_pause(1);
+                    galaga_report_window(window,GALAGA_VERSION,f->stage);
+                    continue;
+                }
+#endif
                 if(key==SDLK_ESCAPE || key==SDLK_p) {
                     presses=web_keys=web_presses=0;
                     if(!f->initials_entry) show_pause(!paused);
