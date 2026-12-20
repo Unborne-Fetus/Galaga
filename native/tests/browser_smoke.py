@@ -2,6 +2,7 @@
 """Exercise the actual WebAssembly player, keyboard input and browser audio."""
 import argparse
 import json
+from urllib.parse import urlsplit, parse_qs, urljoin
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -84,12 +85,19 @@ def main():
         paused_at=page.evaluate('Module._galaga_get_frame()')
         score_requests=[]
         def mock_scores(route):
-            assert route.request.url.startswith('https://project-desk-game-api.r4f86c2gzg.chatgpt.site/api/galaga/scores?')
-            mode='cockpit' if 'mode=cockpit' in route.request.url else 'classic'
-            score_requests.append((route.request.method,mode))
-            route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':mode}],'mode':mode},
-                          headers={'Access-Control-Allow-Origin':'*'})
-        page.route('**/api/galaga/scores?mode=*',mock_scores)
+            assert route.request.url=='https://project-desk-game-api.r4f86c2gzg.chatgpt.site/api/galaga/scores'
+            method=route.request.method
+            score_requests.append((method,route.request.post_data_json if method=='POST' else None))
+            cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'content-type',
+                  'Access-Control-Allow-Methods':'GET, POST, OPTIONS'}
+            if method=='OPTIONS':
+                route.fulfill(status=204,headers=cors)
+            elif method=='POST':
+                route.fulfill(status=201,json={'accepted':True},headers=cors)
+            else:
+                route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':'cockpit'},
+                                             {'initials':'QXZ','score':1350,'mode':'classic'}]},headers=cors)
+        page.route('**/api/galaga/scores',mock_scores)
         page.get_by_role('button',name='Scores',exact=True).click()
         board=page.get_by_role('dialog',name='Scores',exact=True)
         board.wait_for(state='visible')
@@ -99,24 +107,31 @@ def main():
           return pixels.some((v,i)=>i%4===3 && v===255);
         }"""), 'The cabinet title was not rasterized'
         assert board.locator('#leaderboard-rows li canvas').count()==5
-        assert board.get_by_role('combobox',name='Board').input_value()=='local'
+        picker=board.get_by_role('combobox',name='Board')
+        assert picker.input_value()=='local'
+        assert picker.get_by_role('option').all_text_contents()==['Local','Global']
         assert not score_requests
         assert board.get_by_role('button',name='Share score').count()==0
         assert page.evaluate('Module._galaga_get_frame()')==paused_at
         page.screenshot(path=str(args.output/'local-scores.png'))
-        board.get_by_role('combobox',name='Board').select_option('cockpit')
-        board.get_by_text('ZAB',exact=False).wait_for()
-        assert score_requests==[('GET','cockpit')]
+        picker.select_option('global')
+        board.get_by_text('ZAB',exact=True).wait_for()
+        board.get_by_text('QXZ',exact=True).wait_for()
+        assert [m for m,_ in score_requests]==['GET']
         page.keyboard.press('Escape')
         board.wait_for(state='hidden')
         assert page.evaluate('document.activeElement.id')=='pause-scores'
-        page.keyboard.press('F5')
-        board.wait_for(state='visible')
-        assert board.get_by_role('combobox',name='Board').input_value()=='classic'
-        board.get_by_text('ZAB',exact=False).wait_for()
-        assert score_requests==[('GET','cockpit'),('GET','classic')]
-        page.keyboard.press('Escape')
-        board.wait_for(state='hidden')
+        for view in (1,0):
+            page.locator('#pause-view').click()
+            page.wait_for_function('(view)=>Module._galaga_get_view()===view',arg=view)
+            page.keyboard.press('F5')
+            board.wait_for(state='visible')
+            assert picker.input_value()=='global'
+            board.get_by_text('ZAB',exact=True).wait_for()
+            board.get_by_text('QXZ',exact=True).wait_for()
+            page.keyboard.press('Escape')
+            board.wait_for(state='hidden')
+        assert [m for m,_ in score_requests]==['GET','GET','GET']
         page.keyboard.press('F4')
         board.wait_for(state='visible')
         page.keyboard.press('F4')
@@ -140,7 +155,6 @@ def main():
         page.get_by_role('button',name='Resume',exact=True).click()
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
         page.get_by_role('dialog',name='Paused').wait_for(state='hidden')
-        from urllib.parse import urlsplit, parse_qs
         requested={name:next(url for url in runtime_requests if urlsplit(url).path.endswith('/'+name))
                    for name in ('galaga.js','galaga.wasm')}
         tokens=[parse_qs(urlsplit(url).query)['build'][0] for url in requested.values()]
@@ -217,6 +231,24 @@ def main():
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
         page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
+        # Old Windows links still open the same shared board, and the
+        # score fragment is stripped before any explicit share request.
+        legacy_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+        page.evaluate('''id=>localStorage.setItem('galaga.globalSubmission.v1.cockpit',
+            JSON.stringify({id,initials:'ZAB',score:1950,mode:'cockpit'}))''',legacy_id)
+        for suffix in ('cockpit','classic','global'):
+            previous_posts=sum(m=='POST' for m,_ in score_requests)
+            page.goto(urljoin(args.url,f'?scores={suffix}#initials=ZAB&points=1950'))
+            board.wait_for(state='visible')
+            assert picker.input_value()=='global'
+            board.get_by_text('ZAB',exact=True).wait_for()
+            assert not urlsplit(page.url).fragment
+            assert board.locator('#leaderboard-initials').input_value()=='ZAB'
+            assert sum(m=='POST' for m,_ in score_requests)==previous_posts
+            board.get_by_role('button',name='Share score').click()
+            board.get_by_text('Score shared.',exact=True).wait_for()
+        assert [post for method,post in score_requests if method=='POST']==[
+            {'id':legacy_id,'initials':'ZAB','score':1950,'mode':'cockpit'}]*3
         duo=browser.new_page(viewport={'width':1050,'height':850})
         duo.on('pageerror',lambda error: errors.append(str(error)))
         duo.goto(args.url,wait_until='networkidle')

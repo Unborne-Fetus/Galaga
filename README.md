@@ -198,7 +198,7 @@ See [notices and upstream attribution](native/NOTICES.md).
 
 ### Optional global score sharing
 
-Local scores need no network. The separate [community scoreboard service](online-leaderboard/README.md) can be connected when hosted. On Web select **Global scores**; desktop uses **F5** to open the public board in a browser (`GALAGA_LEADERBOARD_URL` optionally overrides the address). Opening it never submits a score. The community board is self-reported.
+Local scores need no network. Classic and Cockpit share both the local top five and a single global top 25. In the browser, open **Scores** and select **Global**, or press **F5**. On desktop, **F5** opens that same global board in a browser (`GALAGA_LEADERBOARD_URL` optionally overrides the address). Opening it never submits a score. The community board is self-reported.
 
 ### Playtest feedback
 
