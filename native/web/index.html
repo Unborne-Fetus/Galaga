@@ -78,13 +78,8 @@ canvas{touch-action:none}
   <p id="leaderboard-status" role="status"></p>
   <canvas id="board-table-heading" width="224" height="12" aria-hidden="true" hidden></canvas>
   <ol id="leaderboard-rows" aria-label="Ranked scores"></ol>
-  <form id="leaderboard-form" hidden>
-    <p>Community scores are self-reported. Only share your initials and best local score if you want them on the public board.</p>
-    <p id="leaderboard-earned"></p>
-    <label>Initials <input id="leaderboard-initials" required pattern="[A-Za-z0-9]{1,3}" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
-    <div class="leaderboard-actions"><button id="leaderboard-share" type="submit">Share score</button></div>
-  </form>
   <button id="leaderboard-close" type="button">Close</button>
+  <p>Confirmed initials and scores post automatically to the public board.</p>
   <p id="leaderboard-shared" role="status"></p>
 </dialog>
 </div>
@@ -379,21 +374,17 @@ function pollGamepad(){
 const boardButton=document.querySelector('#pause-scores');
 const boardDialog=document.querySelector('#leaderboard');
 const boardMode=document.querySelector('#leaderboard-mode');
-const boardForm=document.querySelector('#leaderboard-form');
 const boardStatus=document.querySelector('#leaderboard-status');
 const boardTitle=document.querySelector('#board-raster-title');
 const boardHeading=document.querySelector('#board-table-heading');
 const boardRows=document.querySelector('#leaderboard-rows');
-const boardInitials=document.querySelector('#leaderboard-initials');
-const boardShare=document.querySelector('#leaderboard-share');
 const boardClose=document.querySelector('#leaderboard-close');
 const boardShared=document.querySelector('#leaderboard-shared');
-const boardEarned=document.querySelector('#leaderboard-earned');
 const boardAPI='https://project-desk-game-api.r4f86c2gzg.chatgpt.site/api/galaga/scores';
 const validBoardName=name=>typeof name==='string'&&/^[A-Z0-9]{1,3}$/.test(name);
 const validBoardScore=score=>Number.isInteger(score)&&score>=1&&score<=999999999;
 const boardOptions={credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
-let boardRead,boardSending=false,boardBest=0,boardAttempt,boardRestore;
+let boardRead,boardRestore;
 function positionCabinetScores(){
   if(!boardDialog.open)return;
   const r=screen.getBoundingClientRect();
@@ -429,9 +420,9 @@ function paintBoardHeading(local){
 }
 async function refreshBoard(){
   const previous=boardRead;boardRead=null;previous?.abort();
-  boardForm.hidden=boardMode.value==='local';
-  paintBoardHeading(boardForm.hidden);
-  if(boardForm.hidden){
+  const local=boardMode.value==='local';
+  paintBoardHeading(local);
+  if(local){
     const rows=[];
     if(running)for(let index=0;index<5;index++){
       const score=Module._galaga_local_score_points?.(index)||0;
@@ -439,7 +430,7 @@ async function refreshBoard(){
       rows.push(boardScoreRow(validBoardScore(score)&&validBoardName(initials)?{initials,score}:{initials:'---',score:0},index));
     }
     boardRows.replaceChildren(...rows);
-    boardStatus.textContent=running&&boardBest?'':'No recorded scores.';
+    boardStatus.textContent=rows.some((_,i)=>Module._galaga_local_score_points?.(i)>0)?'':'No recorded scores.';
     return;
   }
   const controller=new AbortController();
@@ -483,8 +474,8 @@ function localBoardInitials(index){
 }
 function handleBoardGamepad(edge){
   if(!boardDialog.open)return false;
-  if(!boardSending&&(edge&(16|2))){boardDialog.close();return true;}
-  const items=[boardMode,...(boardForm.hidden||boardShare.disabled?[]:[boardShare]),boardClose].filter(item=>!item.disabled);
+  if(edge&(16|2)){boardDialog.close();return true;}
+  const items=[boardMode,boardClose];
   const index=items.indexOf(document.activeElement);
   if(items.length&&(edge&(32|64)))items[(index<0?0:(index+(edge&32?-1:1)+items.length)%items.length)].focus();
   if(edge&1){
@@ -495,18 +486,11 @@ function handleBoardGamepad(edge){
   }
   return true;
 }
-async function openScores(requested,desktopScore){
+async function openScores(requested){
   if(boardDialog.open)return;
   boardRestore=document.activeElement;
   if(running&&playing&&pauseMenu.hidden)togglePause();
   boardMode.value=requested==='global'?'global':'local';
-  boardBest=desktopScore?.points??(running?Module._galaga_local_score_points?.(0)||0:0);
-  const initials=desktopScore?.initials??(boardBest?localBoardInitials(0):'');
-  boardInitials.value=validBoardName(initials)?initials:'';
-  boardShare.disabled=boardInitials.disabled=!validBoardScore(boardBest)||!globalThis.crypto?.randomUUID;
-  boardEarned.textContent=validBoardScore(boardBest)?'Best local score: '+boardBest.toLocaleString():
-    'Finish a run and enter initials to save a score before sharing.';
-  boardShared.textContent='';
   boardDialog.showModal();
   positionCabinetScores();
   boardMode.focus();
@@ -516,58 +500,68 @@ function openLinkedScores(){
   const url=new URL(location.href),board=url.searchParams.get('scores');
   if(!['global','classic','cockpit'].includes(board))return;
   const privateLink=new URLSearchParams(url.hash.slice(1));
-  const initials=privateLink.get('initials'),points=Number(privateLink.get('points'));
-  // A desktop score is not sent anywhere until Share score is clicked.
+  // Legacy desktop links may include local data; never upload it retroactively.
   if(privateLink.has('initials')||privateLink.has('points')){
     url.hash='';
     history.replaceState(null,'',url);
   }
-  openScores('global',validBoardName(initials)&&validBoardScore(points)?{initials,points}:null);
+  openScores('global');
 }
 boardButton.addEventListener('click',openScores);
-boardMode.addEventListener('change',()=>{boardShared.textContent='';refreshBoard();});
+boardMode.addEventListener('change',refreshBoard);
 boardClose.addEventListener('click',()=>boardDialog.close());
-boardDialog.addEventListener('cancel',event=>{if(boardSending)event.preventDefault();});
 boardDialog.addEventListener('close',()=>{
   if(boardDialog.open)return; // Ignore an old close event after F5 reopened the board.
   const previous=boardRead;boardRead=null;previous?.abort();
   if(boardRestore?.isConnected&&!boardRestore.closest('[hidden]'))boardRestore.focus();
   else if(!pauseMenu.hidden)boardButton.focus();
 });
-boardForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  const initials=boardInitials.value.trim().toUpperCase(),score=boardBest;
-  if(boardSending||!boardDialog.open||boardMode.value!=='global'||!validBoardName(initials)||
-     !validBoardScore(score)||!globalThis.crypto?.randomUUID)return;
-  const key='galaga.globalSubmission.v2';
-  const savedAttempt=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
-  const previous=[boardAttempt,savedAttempt(key),savedAttempt('galaga.globalSubmission.v1.classic'),
-    savedAttempt('galaga.globalSubmission.v1.cockpit')].find(row=>
-      row?.initials===initials&&row?.score===score&&['classic','cockpit'].includes(row?.mode)&&
-      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(row.id));
-  // The old receipt may include view metadata. Reuse it unchanged; for
-  // new scores the legacy token is protocol-only, never a ranking filter.
-  const attempt=previous?{id:previous.id,initials,score,mode:previous.mode}:
-    {id:crypto.randomUUID(),initials,score,mode:'classic'};
-  boardAttempt=attempt;
-  try{localStorage.setItem(key,JSON.stringify(attempt));}catch{}
-  boardSending=true;
-  boardClose.disabled=boardMode.disabled=boardInitials.disabled=boardShare.disabled=true;
-  boardShared.textContent='Sharing score…';
+const pendingKey='galaga.pendingScores.v1';
+const pendingId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+let scoreQueue=[],scoreFlight=false,scoreRetry=0;
+try{
+  const saved=JSON.parse(localStorage.getItem(pendingKey)||'[]');
+  if(Array.isArray(saved))scoreQueue=saved.filter(x=>pendingId.test(x?.id)&&validBoardName(x.initials)&&
+    validBoardScore(x.score)&&['classic','cockpit'].includes(x.mode)).slice(0,32)
+    .map(({id,initials,score,mode})=>({id,initials,score,mode}));
+}catch{}
+function keepScores(){
+  try{localStorage.setItem(pendingKey,JSON.stringify(scoreQueue));}catch{}
+  boardShared.textContent=scoreQueue.length?'Waiting to post '+scoreQueue.length+(scoreQueue.length===1?' score.':' scores.'):'';
+}
+Module.galagaScoreEarned=(score,packed,cockpit)=>{
+  const initials=String.fromCharCode(packed&255,(packed>>>8)&255,(packed>>>16)&255).replace(/\0/g,'');
+  if(!validBoardScore(score)||!validBoardName(initials)||!globalThis.crypto?.randomUUID||scoreQueue.length>=32)return;
+  scoreQueue.push({id:crypto.randomUUID(),initials,score,mode:cockpit?'cockpit':'classic'});
+  keepScores();
+  void sendPendingScore();
+};
+async function sendPendingScore(){
+  if(scoreFlight||!scoreQueue.length||navigator.onLine===false)return;
+  clearTimeout(scoreRetry);
+  scoreFlight=true;
+  let delay=31000;
   const controller=new AbortController(),watchdog=setTimeout(()=>controller.abort(),10000);
   try{
-    const response=await fetch(boardAPI,{...boardOptions,method:'POST',signal:controller.signal,
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)});
-    if(response.status!==201||(await response.json()).accepted!==true)throw Error();
-    boardShared.textContent='Score shared.';
-    refreshBoard();
-  }catch{boardShared.textContent='Could not confirm sharing. Try again; a retry will not duplicate the score.';}
+    const response=await fetch(boardAPI,{...boardOptions,method:'POST',keepalive:true,
+      signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(scoreQueue[0])});
+    if(response.status===201&&(await response.json()).accepted===true){
+      scoreQueue.shift();keepScores();delay=1200;
+      if(!scoreQueue.length)boardShared.textContent='Score posted.';
+      if(boardDialog.open&&boardMode.value==='global')void refreshBoard();
+    }else if([400,409,413,415].includes(response.status)){
+      scoreQueue.shift();keepScores();delay=1200;
+      if(!scoreQueue.length)boardShared.textContent='Score kept locally; posting failed.';
+    }
+  }catch{/* Retain the same ID for retry; never duplicate an accepted score. */}
   finally{
-    clearTimeout(watchdog);boardSending=false;
-    boardClose.disabled=boardMode.disabled=boardInitials.disabled=boardShare.disabled=false;
-    boardShare.focus();
+    clearTimeout(watchdog);scoreFlight=false;
+    if(scoreQueue.length)scoreRetry=setTimeout(sendPendingScore,delay);
   }
-});
+}
+window.addEventListener('online',sendPendingScore);
+keepScores();
+void sendPendingScore();
 document.querySelector('#pause-button').addEventListener('click',togglePause);
 resume.addEventListener('click',event=>{resumeCabinetAudio(event);togglePause();});
 document.querySelector('#pause-view').addEventListener('click',switchView);
@@ -579,7 +573,7 @@ document.querySelector('#camera').addEventListener('click',()=>{if(running){swit
 window.addEventListener('keydown',event=>{
   if(boardDialog.open){
     if(event.code==='F4'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-      event.preventDefault();if(!event.repeat&&!boardSending)boardDialog.close();
+      event.preventDefault();if(!event.repeat)boardDialog.close();
     }
     event.stopImmediatePropagation();return;
   }

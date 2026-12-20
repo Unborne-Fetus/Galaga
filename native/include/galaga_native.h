@@ -51,6 +51,7 @@ int galaga_pointer_rocket_step(unsigned slot,int y,int *x);
 void galaga_set_saved_best(unsigned score);
 void galaga_set_score_table(const GalagaScore *scores);
 const GalagaScore *galaga_get_score_table(void);
+GalagaScore galaga_get_confirmed_score(void);
 void galaga_render_score_table(uint8_t tiles[1024],uint8_t colors[1024]);
 unsigned galaga_get_frame(void);
 unsigned galaga_get_stage(void);

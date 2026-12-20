@@ -198,7 +198,7 @@ See [notices and upstream attribution](native/NOTICES.md).
 
 ### Optional global score sharing
 
-Local scores need no network. Classic and Cockpit share both the local top five and a single global top 25. In the browser, open **Scores** and select **Global**, or press **F5**. On desktop, **F5** opens that same global board in a browser (`GALAGA_LEADERBOARD_URL` optionally overrides the address). Opening it never submits a score. The community board is self-reported.
+Local scores need no network. Classic and Cockpit share both the local top five and a single global top 25. In the browser, open **Scores** and select **Global**, or press **F5**. On desktop, **F5** opens that same global board in a browser (`GALAGA_LEADERBOARD_URL` optionally overrides the address). Confirming your initials after a qualifying game automatically posts the new score to the public board. Queued scores retry after a connection problem; older saved scores are not posted retroactively. The community board is self-reported.
 
 ### Playtest feedback
 

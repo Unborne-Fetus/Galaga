@@ -27,6 +27,7 @@ static int pending_start;
 static unsigned saved_best=GALAGA_SCORE_DEFAULT;
 static GalagaScore table[GALAGA_TOP_COUNT];
 static unsigned board_revision,initials_entry;
+static GalagaScore confirmed_score;
 static unsigned aim_x, aim_y, aim_ticks;
 static GalagaPointerRocket pointer_rockets[2];
 void galaga_set_pointer_aim(unsigned x,unsigned y) {
@@ -65,6 +66,7 @@ void galaga_set_score_table(const GalagaScore *scores) {
     if(scores) memcpy(table,scores,sizeof table);
 }
 const GalagaScore *galaga_get_score_table(void) { return table; }
+GalagaScore galaga_get_confirmed_score(void) { return confirmed_score; }
 
 /* The original score row stores six decimal glyphs, least significant first. */
 static unsigned score_from_tiles(unsigned address) {
@@ -132,10 +134,11 @@ void galaga_offer_initials(unsigned player) {
     if(!galaga_scores_insert(pending,points,name)) return;
     if(rank==0) b_9AA0[0x0c]=1;
     else b_9AA0[0x10]=(uint8_t)(rank+1);
-    unsigned cursor=0,held=0,repeat=0,last=input_keys;
+    unsigned cursor=0,held=0,repeat=0,last=input_keys,confirmed=0;
     initials_entry=1;
     score_line(9,6,"LOCAL TOP 5",2);
     score_line(4,8,"ENTER YOUR INITIALS",4);
+    score_line(3,26,"POSTS TO GLOBAL SCORES",4);
     score_line(2,28,"LEFT RIGHT CHANGE LETTER",4);
     score_line(2,30,"FIRE NEXT   START SAVE",4);
     for(unsigned frame=0;frame<1212 && cursor<3;++frame) {
@@ -152,11 +155,18 @@ void galaga_offer_initials(unsigned player) {
             if(dir==GALAGA_RIGHT) name[cursor]=name[cursor]=='Z'?'A':(char)(name[cursor]+1);
             else name[cursor]=name[cursor]=='A'?'Z':(char)(name[cursor]-1);
         }
-        if(edge&GALAGA_START) break;
+        if(edge&GALAGA_START) {confirmed=1;break;}
         if(edge&GALAGA_FIRE) ++cursor;
     }
     initials_entry=0;
-    if(galaga_scores_insert(table,points,name)) ++board_revision;
+    if(galaga_scores_insert(table,points,name)) {
+        confirmed_score=(GalagaScore){0};
+        if(confirmed || cursor==3) {
+            confirmed_score.points=points;
+            memcpy(confirmed_score.initials,name,sizeof name);
+        }
+        ++board_revision;
+    }
     b_9AA0[0x0c]=b_9AA0[0x10]=0;
 }
 
@@ -249,7 +259,7 @@ int galaga_run(GalagaFrameCallback callback, void *user) {
     touch_target=-1; galaga_mobile_rocket_reset();
     input_keys=previous_keys=0; frame_number=next_shot_frame=0; pending_start=0; star_phase=22u*256u;
     shot_player=shot_stage=0; galaga_clear_fire_request();
-    board_revision=initials_entry=0; aim_x=aim_y=aim_ticks=0;
+    confirmed_score=(GalagaScore){0}; board_revision=initials_entry=0; aim_x=aim_y=aim_ticks=0;
     memset(pointer_rockets,0,sizeof pointer_rockets);
     io_input[0]=0; io_input[1]=io_input[2]=255;
     memset(tiles,0,sizeof(tiles)); memset(colors,0,sizeof(colors));

@@ -93,7 +93,8 @@ def main():
             if method=='OPTIONS':
                 route.fulfill(status=204,headers=cors)
             elif method=='POST':
-                route.fulfill(status=201,json={'accepted':True},headers=cors)
+                attempt=sum(m=='POST' for m,_ in score_requests)
+                route.fulfill(status=503 if attempt==1 else 201,json={'accepted':attempt!=1},headers=cors)
             else:
                 route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':'cockpit'},
                                              {'initials':'QXZ','score':1350,'mode':'classic'}]},headers=cors)
@@ -231,24 +232,27 @@ def main():
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
         page.get_by_role('button',name='Use voxel arcade',exact=True).wait_for()
         page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
-        # Old Windows links still open the same shared board, and the
-        # score fragment is stripped before any explicit share request.
-        legacy_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-        page.evaluate('''id=>localStorage.setItem('galaga.globalSubmission.v1.cockpit',
-            JSON.stringify({id,initials:'ZAB',score:1950,mode:'cockpit'}))''',legacy_id)
+        # Legacy links and preexisting scores never upload retroactively.
         for suffix in ('cockpit','classic','global'):
-            previous_posts=sum(m=='POST' for m,_ in score_requests)
             page.goto(urljoin(args.url,f'?scores={suffix}#initials=ZAB&points=1950'))
             board.wait_for(state='visible')
             assert picker.input_value()=='global'
             board.get_by_text('ZAB',exact=True).wait_for()
             assert not urlsplit(page.url).fragment
-            assert board.locator('#leaderboard-initials').input_value()=='ZAB'
-            assert sum(m=='POST' for m,_ in score_requests)==previous_posts
-            board.get_by_role('button',name='Share score').click()
-            board.get_by_text('Score shared.',exact=True).wait_for()
-        assert [post for method,post in score_requests if method=='POST']==[
-            {'id':legacy_id,'initials':'ZAB','score':1950,'mode':'cockpit'}]*3
+            assert board.get_by_role('button',name='Share score').count()==0
+            assert not [post for method,post in score_requests if method=='POST']
+        with page.expect_response(lambda res: res.request.method=='POST' and res.status==503):
+            page.evaluate('Module.galagaScoreEarned(2370,0x42415a,true)')
+        page.wait_for_function("JSON.parse(localStorage.getItem('galaga.pendingScores.v1')).length===1")
+        board.get_by_text('Waiting to post 1 score.').wait_for()
+        # Simulate reopening after a temporary failure. The same fresh score
+        # must be retried and removed only after the server acknowledges it.
+        with page.expect_response(lambda res: res.request.method=='POST' and res.status==201):
+            page.reload()
+        page.wait_for_function("JSON.parse(localStorage.getItem('galaga.pendingScores.v1')).length===0")
+        posts=[post for method,post in score_requests if method=='POST']
+        assert len(posts)==2 and posts[0]==posts[1]
+        assert posts[1]['score']==2370 and posts[1]['initials']=='ZAB' and posts[1]['mode']=='cockpit'
         duo=browser.new_page(viewport={'width':1050,'height':850})
         duo.on('pageerror',lambda error: errors.append(str(error)))
         duo.goto(args.url,wait_until='networkidle')

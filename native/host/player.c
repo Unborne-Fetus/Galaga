@@ -3,6 +3,9 @@
 #include <SDL.h>
 #include "pause_menu.h"
 #include "galaga_updates.h"
+#ifndef __EMSCRIPTEN__
+#include "score_post.h"
+#endif
 #include "profile.h"
 #include "render_budget.h"
 #ifdef _WIN32
@@ -34,7 +37,7 @@ static SDL_GameController *pad;
 static unsigned pad_previous;
 static int pad_axis, smoke_pad_index=-1;
 static unsigned smoke_pad_x;
-static char *profile_path,*scores_path;
+static char *profile_path,*scores_path,*score_queue_path;
 static unsigned resume_blocked;
 
 #endif
@@ -130,6 +133,80 @@ static int store_record(const char *key,const char *data) {
 #define profile_path "galaga.profile.v1"
 #define scores_path "galaga.scoreboard.v1"
 #endif
+#ifndef __EMSCRIPTEN__
+enum { SCORE_QUEUE_CAP=32, SCORE_PAYLOAD_CAP=128 };
+static char pending_scores[SCORE_QUEUE_CAP][SCORE_PAYLOAD_CAP];
+static unsigned pending_count;
+static SDL_Thread *score_sender;
+static SDL_atomic_t score_finished;
+static unsigned score_retry_at;
+static char score_inflight[SCORE_PAYLOAD_CAP];
+static int score_worker(void *unused) {
+    (void)unused;
+    const int sent=galaga_score_post(score_inflight);
+    SDL_AtomicSet(&score_finished,sent==0?2:sent==1?1:3);
+    return 0;
+}
+static void read_score_queue(void) {
+    char data[SCORE_QUEUE_CAP*SCORE_PAYLOAD_CAP]={0};
+    load_record(score_queue_path,data,sizeof data);
+    for(char *p=data;*p&&pending_count<SCORE_QUEUE_CAP;){
+        char *end=strchr(p,'\n');
+        if(!end)break;
+        const size_t n=(size_t)(end-p);
+        if(n>2 && n<SCORE_PAYLOAD_CAP && *p=='{' && end[-1]=='}'){
+            memcpy(pending_scores[pending_count],p,n);
+            pending_scores[pending_count++][n]=0;
+        }
+        p=end+1;
+    }
+}
+static void persist_score_queue(void) {
+    char data[SCORE_QUEUE_CAP*SCORE_PAYLOAD_CAP+1];
+    size_t used=0;
+    for(unsigned i=0;i<pending_count;++i){
+        const size_t n=strlen(pending_scores[i]);
+        memcpy(data+used,pending_scores[i],n);used+=n;data[used++]='\n';
+    }
+    data[used]=0;
+    store_record(score_queue_path,data);
+}
+static void score_queue_poll(unsigned now,int finishing) {
+    const int result=SDL_AtomicGet(&score_finished);
+    if(score_sender&&(result||finishing)){
+        SDL_WaitThread(score_sender,NULL);score_sender=NULL;
+        if(SDL_AtomicGet(&score_finished)!=2 && pending_count) {
+            memmove(pending_scores,pending_scores+1,(--pending_count)*sizeof pending_scores[0]);
+            persist_score_queue();
+        }
+        score_retry_at=now+(SDL_AtomicGet(&score_finished)==2?30000:1100);
+    }
+    if(!finishing&&!score_sender&&pending_count&&(int)(now-score_retry_at)>=0){
+        strcpy(score_inflight,pending_scores[0]);
+        SDL_AtomicSet(&score_finished,0);
+        score_sender=SDL_CreateThread(score_worker,"Galaga score",NULL);
+        if(!score_sender)score_retry_at=now+30000;
+    }
+}
+#endif
+static void publish_confirmed_score(int cockpit_mode) {
+    if(smoke)return;
+    const GalagaScore row=galaga_get_confirmed_score();
+    if(!row.points)return;
+#ifdef __EMSCRIPTEN__
+    const unsigned packed=(unsigned char)row.initials[0]|
+        ((unsigned)(unsigned char)row.initials[1]<<8)|((unsigned)(unsigned char)row.initials[2]<<16);
+    EM_ASM({if(Module.galagaScoreEarned)Module.galagaScoreEarned($0,$1,!!$2);},row.points,packed,cockpit_mode);
+#else
+    char id[37];
+    if(pending_count>=SCORE_QUEUE_CAP || !galaga_score_uuid(id))return;
+    snprintf(pending_scores[pending_count],SCORE_PAYLOAD_CAP,
+            "{\"id\":\"%s\",\"initials\":\"%.3s\",\"score\":%u,\"mode\":\"%s\"}",
+            id,row.initials,row.points,cockpit_mode?"cockpit":"classic");
+    ++pending_count;
+    persist_score_queue();
+#endif
+}
 static void load_profile(void) {
     char data[64]={0},board_data[GALAGA_BOARD_RECORD_CAP]={0};
     GalagaScore board[GALAGA_TOP_COUNT]={{0}};
@@ -139,8 +216,11 @@ static void load_profile(void) {
     if(base) {
         profile_path=player_file(base,"profile.txt");
         scores_path=player_file(base,"scoreboard.txt");
+        score_queue_path=player_file(base,"pending-global-scores.txt");
         SDL_free(base);
     }
+    read_score_queue();
+    score_retry_at=SDL_GetTicks();
 #endif
     load_record(profile_path,data,sizeof data);
     load_record(scores_path,board_data,sizeof board_data);
@@ -413,14 +493,7 @@ static void open_global_board(void) {
             "The custom leaderboard address is invalid. Clear GALAGA_LEADERBOARD_URL to use the default board. Local scores are available with F4.",window);
         return;
     }
-    char target[280];
-    const GalagaScore *earned=galaga_get_score_table();
-    // A URL fragment is not transmitted; the board only receives the score
-    // if the player explicitly chooses Share score on the next page.
-    if(earned[0].points && earned[0].initials[0])
-        snprintf(target,sizeof target,"%s#initials=%.3s&points=%u",site,earned[0].initials,earned[0].points);
-    else snprintf(target,sizeof target,"%s",site);
-    if(SDL_OpenURL(target)<0)
+    if(SDL_OpenURL(site)<0)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga global scores","Could not open the scoreboard in your browser.",window);
 }
 static int activate_menu(void) {
@@ -644,7 +717,11 @@ static int tick(const GalagaFrame *f,void *unused) {
     galaga_set_input(keys);
     if(f->board_revision!=saved_board_revision &&
        (f->board_revision!=last_seen_board_revision || f->number%60==0)) save_scoreboard(f->board_revision);
+    if(f->board_revision!=last_seen_board_revision)publish_confirmed_score(cockpit);
     last_seen_board_revision=f->board_revision;
+#ifndef __EMSCRIPTEN__
+    if(!smoke && (pending_count||score_sender))score_queue_poll(SDL_GetTicks(),0);
+#endif
     if(f->game_state==GALAGA_PLAYING && f->arcade_best>profile.best) {
         profile.best=f->arcade_best;
         profile_dirty=1;
@@ -729,7 +806,8 @@ int main(int argc,char **argv) {
 #ifndef __EMSCRIPTEN__
     if(pad) SDL_GameControllerClose(pad);
     if(smoke_pad_index>=0) SDL_JoystickDetachVirtual(smoke_pad_index);
-    SDL_free(profile_path);SDL_free(scores_path);
+    if(score_sender)score_queue_poll(SDL_GetTicks(),1);
+    SDL_free(profile_path);SDL_free(scores_path);SDL_free(score_queue_path);
 #endif
     if(audio) SDL_CloseAudioDevice(audio);
     galaga_voxel_destroy(voxel);
