@@ -643,6 +643,7 @@ boardMode.addEventListener('change',()=>{boardShared.textContent='';refreshBoard
 boardClose.addEventListener('click',()=>boardDialog.close());
 boardDialog.addEventListener('cancel',event=>{if(boardSending)event.preventDefault();});
 boardDialog.addEventListener('close',()=>{
+  if(boardDialog.open)return; // Ignore an old close event after F5 reopened the board.
   const previous=boardRead;boardRead=null;previous?.abort();
   if(boardRestore?.isConnected&&!boardRestore.closest('[hidden]'))boardRestore.focus();
   else if(!pauseMenu.hidden)boardButton.focus();
