@@ -90,7 +90,7 @@ canvas{touch-action:none}
 <div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><svg id="crosshair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true" hidden><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18"/></svg><div id="boot" hidden><p id="status" role="status"></p></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-mute" type="button">Mute</button><button id="pause-scores" type="button" aria-haspopup="dialog">Scores</button></div></div><button type="button" id="score-view" hidden>Close scores</button>
 <dialog id="leaderboard" aria-labelledby="leaderboard-title">
   <h2 id="leaderboard-title"><span data-pixel-text>Scores</span><canvas id="board-raster-title" width="224" height="16" aria-hidden="true" hidden></canvas></h2>
-  <label>Board <select id="leaderboard-mode"><option value="local">Local</option><option value="classic">Global · Classic</option><option value="cockpit">Global · Cockpit</option></select></label>
+  <label>Board <select id="leaderboard-mode"><option value="local">Local</option><option value="global">Global</option></select></label>
   <p id="leaderboard-status" role="status"></p>
   <canvas id="board-table-heading" width="224" height="12" aria-hidden="true" hidden></canvas>
   <ol id="leaderboard-rows" aria-label="Ranked scores"></ol>
@@ -537,15 +537,14 @@ async function refreshBoard(){
   const controller=new AbortController();
   boardRead=controller;
   const watchdog=setTimeout(()=>controller.abort(),8000);
-  const mode=boardMode.value;
   boardStatus.textContent='Loading scores…';
   boardRows.replaceChildren();
   try{
-    const response=await fetch(boardAPI+'?mode='+mode,{...boardOptions,signal:controller.signal});
+    const response=await fetch(boardAPI,{...boardOptions,signal:controller.signal});
     if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error();
     const data=await response.json();
-    if(data?.mode!==mode||!Array.isArray(data.scores)||data.scores.length>25||
-       data.scores.some(row=>!validBoardName(row?.initials)||!validBoardScore(row?.score)||row?.mode!==mode))throw Error();
+    if(!Array.isArray(data?.scores)||data.scores.length>25||
+       data.scores.some(row=>!validBoardName(row?.initials)||!validBoardScore(row?.score)))throw Error();
     if(boardRead!==controller||!boardDialog.open)return;
     const rows=data.scores.map(boardScoreRow);
     boardRows.replaceChildren(...rows);
@@ -592,7 +591,7 @@ async function openScores(requested,desktopScore){
   if(boardDialog.open)return;
   boardRestore=document.activeElement;
   if(running&&playing&&pauseMenu.hidden)togglePause();
-  boardMode.value=requested==='classic'||requested==='cockpit'?requested:'local';
+  boardMode.value=requested==='global'?'global':'local';
   boardBest=desktopScore?.points??(running?Module._galaga_local_score_points?.(0)||0:0);
   const initials=desktopScore?.initials??(boardBest?localBoardInitials(0):'');
   boardInitials.value=validBoardName(initials)?initials:'';
@@ -605,10 +604,9 @@ async function openScores(requested,desktopScore){
   boardMode.focus();
   await refreshBoard();
 }
-function openGlobalScores(){return openScores(cockpitActive?'cockpit':'classic');}
 function openLinkedScores(){
-  const url=new URL(location.href),mode=url.searchParams.get('scores');
-  if(mode!=='classic'&&mode!=='cockpit')return;
+  const url=new URL(location.href),board=url.searchParams.get('scores');
+  if(!['global','classic','cockpit'].includes(board))return;
   const privateLink=new URLSearchParams(url.hash.slice(1));
   const initials=privateLink.get('initials'),points=Number(privateLink.get('points'));
   // A desktop score is not sent anywhere until Share score is clicked.
@@ -616,7 +614,7 @@ function openLinkedScores(){
     url.hash='';
     history.replaceState(null,'',url);
   }
-  openScores(mode,validBoardName(initials)&&validBoardScore(points)?{initials,points}:null);
+  openScores('global',validBoardName(initials)&&validBoardScore(points)?{initials,points}:null);
 }
 boardButton.addEventListener('click',openScores);
 boardMode.addEventListener('change',()=>{boardShared.textContent='';refreshBoard();});
@@ -630,16 +628,19 @@ boardDialog.addEventListener('close',()=>{
 });
 boardForm.addEventListener('submit',async event=>{
   event.preventDefault();
-  const initials=boardInitials.value.trim().toUpperCase(),mode=boardMode.value,score=boardBest;
-  if(boardSending||!boardDialog.open||!validBoardName(initials)||!validBoardScore(score)||
-     !['classic','cockpit'].includes(mode)||!globalThis.crypto?.randomUUID)return;
-  const key='galaga.globalSubmission.v1.'+mode;
-  let previous=boardAttempt;
-  try{previous=JSON.parse(localStorage.getItem(key))||previous;}catch{}
-  const id=previous?.initials===initials&&previous?.score===score&&previous?.mode===mode&&
-    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(previous.id)?
-    previous.id:crypto.randomUUID();
-  const attempt={id,initials,score,mode};
+  const initials=boardInitials.value.trim().toUpperCase(),score=boardBest;
+  if(boardSending||!boardDialog.open||boardMode.value!=='global'||!validBoardName(initials)||
+     !validBoardScore(score)||!globalThis.crypto?.randomUUID)return;
+  const key='galaga.globalSubmission.v2';
+  const savedAttempt=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+  const previous=[boardAttempt,savedAttempt(key),savedAttempt('galaga.globalSubmission.v1.classic'),
+    savedAttempt('galaga.globalSubmission.v1.cockpit')].find(row=>
+      row?.initials===initials&&row?.score===score&&['classic','cockpit'].includes(row?.mode)&&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(row.id));
+  // The old receipt may include view metadata. Reuse it unchanged; for
+  // new scores the legacy token is protocol-only, never a ranking filter.
+  const attempt=previous?{id:previous.id,initials,score,mode:previous.mode}:
+    {id:crypto.randomUUID(),initials,score,mode:'classic'};
   boardAttempt=attempt;
   try{localStorage.setItem(key,JSON.stringify(attempt));}catch{}
   boardSending=true;
@@ -684,7 +685,7 @@ window.addEventListener('keydown',event=>{
   }
   if(running&&event.code==='F5'&&!modified){
     event.preventDefault();event.stopImmediatePropagation();
-    if(!event.repeat)openGlobalScores();
+    if(!event.repeat)openScores('global');
     return;
   }
   if(running&&event.code==='F4'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
