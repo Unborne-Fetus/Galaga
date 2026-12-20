@@ -262,6 +262,28 @@ def main():
         duo.keyboard.press('2')
         duo.wait_for_function('Module._galaga_get_two_player()===1 && Module._galaga_get_stage()===1',timeout=16000)
         duo.locator('#start-two').wait_for(state='hidden')
+        assert page.get_by_role('button',name='Pause game',exact=True).count()==0
+        phone=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+        phone.on('pageerror',lambda error: errors.append(str(error)))
+        phone.goto(args.url,wait_until='networkidle')
+        phone.locator('#play:not([disabled])').tap(timeout=30000)
+        phone.wait_for_function('Module._galaga_get_frame()>180',timeout=15000)
+        phone.locator('#canvas').tap()
+        mobile_pause=phone.get_by_role('button',name='Pause game',exact=True)
+        mobile_pause.wait_for()
+        assert mobile_pause.evaluate('(b)=>b.offsetWidth>=44 && b.offsetHeight>=44')
+        mobile_pause.tap()
+        phone.get_by_role('dialog',name='Paused').wait_for()
+        assert mobile_pause.count()==0
+        still=phone.evaluate('Module._galaga_get_frame()')
+        phone.wait_for_timeout(180)
+        assert phone.evaluate('Module._galaga_get_frame()')==still
+        phone.get_by_role('button',name='Resume',exact=True).tap()
+        phone.wait_for_function('(still)=>Module._galaga_get_frame()>still+2',arg=still)
+        mobile_pause.wait_for()
+        phone.set_viewport_size({'width':844,'height':390})
+        mobile_pause.tap()
+        phone.get_by_role('dialog',name='Paused').wait_for()
         browser.close()
     severe=[m['text'] for m in console if m['type']=='error' and 'favicon.ico' not in m['text']]
     report={'state':state,'errors':errors,'console_errors':severe,'console':console}

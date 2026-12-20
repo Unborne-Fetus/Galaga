@@ -68,6 +68,12 @@ canvas{touch-action:none}
 #leaderboard-form p{font-size:.88em;line-height:1.48;margin:.4em 0}
 #leaderboard p:empty{display:none}
 #leaderboard-close{margin-top:.65em}
+/* Touch-only escape hatch; leave the playfield itself as the flight control. */
+#touch-pause{display:none;position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:1;width:44px;height:44px;padding:0;place-items:center;color:#fff;background:#080b14de;border:1px solid #646779;border-radius:4px;touch-action:manipulation}
+#touch-pause svg{width:18px;height:18px}
+#touch-pause:active{background:#262b3b}
+@media(any-pointer:coarse){#touch-pause:not([hidden]){display:grid}}
+#pause:not([hidden])~#touch-pause,#score-view:not([hidden])~#touch-pause,#leaderboard[open]~#touch-pause{display:none}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
@@ -82,6 +88,7 @@ canvas{touch-action:none}
   <p>Confirmed initials and scores post automatically to the public board.</p>
   <p id="leaderboard-shared" role="status"></p>
 </dialog>
+<button id="touch-pause" type="button" aria-label="Pause game" aria-controls="pause" aria-haspopup="dialog" hidden><svg viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M4 2h4v14H4zm6 0h4v14h-4z"/></svg></button>
 </div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>F4</kbd> scores · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
@@ -230,7 +237,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     style.dataset.original=original?'1':'0';
     style.textContent=original?'Use voxel arcade':'Use original pixels';
   },
-  galagaPlaying(active){playing=active;if(!active)releaseFlightTouch();document.querySelector('#start-two').hidden=active;},
+  galagaPlaying(active){playing=active;touchPause.hidden=!active;if(!active)releaseFlightTouch();document.querySelector('#start-two').hidden=active;},
   galagaShowScores(open){
     scoreVisible=open;
     closeScores.hidden=!open;
@@ -562,6 +569,10 @@ async function sendPendingScore(){
 window.addEventListener('online',sendPendingScore);
 keepScores();
 void sendPendingScore();
+const touchPause=document.querySelector('#touch-pause');
+touchPause.addEventListener('click',()=>{
+  if(running && playing && pauseMenu.hidden && !scoreVisible && !boardDialog.open)togglePause();
+});
 document.querySelector('#pause-button').addEventListener('click',togglePause);
 resume.addEventListener('click',event=>{resumeCabinetAudio(event);togglePause();});
 document.querySelector('#pause-view').addEventListener('click',switchView);
