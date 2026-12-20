@@ -334,6 +334,7 @@ let lastTouchAction=null;
 function actOnCanvas(event){
   resumeCabinetAudio(event);
   if(scoreVisible||!pauseMenu.hidden)return false;
+  if(Module._galaga_get_initials_entry?.())return false;
   if(playing)return fireAt(event);
   if(event.cancelable)event.preventDefault();
   requestStart();return true;
@@ -373,7 +374,8 @@ function setFlightTouch(event){
     (event.clientX-rect.left-(rect.width-lane)/2)/lane)),1);
 }
 canvas.addEventListener('pointerdown',event=>{
-  if(event.pointerType!=='touch'||!event.isTrusted||!running||!playing||
+  const initials=Boolean(Module._galaga_get_initials_entry?.());
+  if(event.pointerType!=='touch'||!event.isTrusted||!running||(!playing&&!initials)||
      !pauseMenu.hidden||scoreVisible||!Module._galaga_web_touch)return;
   event.preventDefault();
   if(flightTouch){
@@ -384,7 +386,6 @@ canvas.addEventListener('pointerdown',event=>{
     }
     return;
   }
-  const initials=Boolean(Module._galaga_get_initials_entry?.());
   flightTouch={id:event.pointerId,x:event.clientX,initials,moved:false};
   canvas.setPointerCapture(event.pointerId);
   if(!initials)setFlightTouch(event);
@@ -672,7 +673,7 @@ window.addEventListener('keydown',event=>{
       changeFullscreen(event.code==='Escape')){
     event.preventDefault();event.stopImmediatePropagation();return;
   }
-  if(!playing&&pauseMenu.hidden&&!scoreVisible&&!modified&&['Enter','Space','Digit2'].includes(event.code)){
+  if(!playing&&!Module._galaga_get_initials_entry?.()&&pauseMenu.hidden&&!scoreVisible&&!modified&&['Enter','Space','Digit2'].includes(event.code)){
     event.preventDefault();event.stopImmediatePropagation();
     if(!event.repeat){resumeCabinetAudio(event);requestStart(event.code==='Digit2'?65536:8);}
     return;

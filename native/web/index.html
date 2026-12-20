@@ -277,7 +277,8 @@ function setFlightTouch(event){
     (event.clientX-rect.left-(rect.width-lane)/2)/lane)),1);
 }
 canvas.addEventListener('pointerdown',event=>{
-  if(event.pointerType!=='touch'||!event.isTrusted||!running||!playing||
+  const initials=Boolean(Module._galaga_get_initials_entry?.());
+  if(event.pointerType!=='touch'||!event.isTrusted||!running||(!playing&&!initials)||
      !pauseMenu.hidden||scoreVisible||!Module._galaga_web_touch)return;
   event.preventDefault();
   if(flightTouch){
@@ -288,7 +289,6 @@ canvas.addEventListener('pointerdown',event=>{
     }
     return;
   }
-  const initials=Boolean(Module._galaga_get_initials_entry?.());
   flightTouch={id:event.pointerId,x:event.clientX,initials,moved:false};
   canvas.setPointerCapture(event.pointerId);
   if(!initials)setFlightTouch(event);
@@ -311,7 +311,7 @@ for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addE
   if(next)pulse(4);
 },{capture:true,passive:false});
 canvas.addEventListener('pointerup',event=>{
-  if(event.pointerType==='touch'&&event.isTrusted&&running&&!playing&&pauseMenu.hidden&&!scoreVisible)
+  if(event.pointerType==='touch'&&event.isTrusted&&running&&!playing&&!Module._galaga_get_initials_entry?.()&&pauseMenu.hidden&&!scoreVisible)
     pulse(8);
 });
 canvas.addEventListener('click',event=>{
