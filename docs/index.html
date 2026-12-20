@@ -63,7 +63,7 @@ canvas{touch-action:none}
 #leaderboard::backdrop{background:#000c}
 #leaderboard h2{margin:0;color:#ff3035;font:inherit}
 #leaderboard :is(button,input,select){border:1px solid #00a5ab;border-radius:0;background:#000;color:#00ffff;padding:.55em .7em;font:inherit;text-transform:uppercase}
-#leaderboard :is(button,input,select):focus-visible,#enable-audio:focus-visible{outline:2px solid #ffff00;outline-offset:2px}
+#leaderboard :is(button,input,select):focus-visible{outline:2px solid #ffff00;outline-offset:2px}
 #leaderboard button:disabled{color:#789599;opacity:.7}
 #leaderboard-initials{width:6ch}
 #leaderboard ol{list-style:none;max-height:38vh;overflow:auto;overscroll-behavior:contain;scrollbar-color:#00a5ab #000;margin:0;padding:0}
@@ -84,8 +84,6 @@ canvas{touch-action:none}
 #leaderboard-form p{font-size:.88em;line-height:1.48;margin:.4em 0}
 #leaderboard p:empty{display:none}
 #leaderboard-close{margin-top:.65em}
-#enable-audio{position:absolute;z-index:5;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;background:#000;color:#00ffff;border:1px solid #00ffff;border-radius:0;font:clamp(10px,2.5vw,14px) "Galaga Cabinet",monospace;text-transform:uppercase;min-height:36px}
-#enable-audio[hidden],#pause:not([hidden])~#enable-audio,#leaderboard[open]~#enable-audio,#score-view:not([hidden])~#enable-audio{display:none}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
@@ -105,7 +103,6 @@ canvas{touch-action:none}
   <button id="leaderboard-close" type="button">Close</button>
   <p id="leaderboard-shared" role="status"></p>
 </dialog>
-<button id="enable-audio" type="button" hidden>Enable sound</button>
 </div>
 <nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F4</kbd> scores · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
@@ -269,7 +266,7 @@ var Module={canvas,noInitialRun:true,print:console.log,printErr:console.error,
     controls.inert=open||!pauseMenu.hidden;
     if(open){pauseMenu.hidden=true;pauseMesh.hidden=true;closeScores.focus();}
   },
-  galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';cabinetMuted=!!muted;trackCabinetAudio();},
+  galagaShowMute(muted){pauseMute.textContent=muted?'Unmute':'Mute';},
   onRuntimeInitialized(){runtimeReady=true;canvas.dataset.ready='';bootCabinet();requestAnimationFrame(openLinkedScores);},
   onAbort(){runtimeReady=false;showBootError('The game could not start. Reload to try again.');}
 };
@@ -291,30 +288,14 @@ function syncSurface(){
 new ResizeObserver(syncSurface).observe(screen);
 window.addEventListener('resize',syncSurface);
 let pendingStart=0;
-const enableAudio=document.querySelector('#enable-audio');
-let observedCabinetAudio, cabinetMuted=false;
-function trackCabinetAudio(){
-  const audio=Module.SDL2?.audioContext;
-  if(audio!==observedCabinetAudio){
-    observedCabinetAudio?.removeEventListener('statechange',trackCabinetAudio);
-    observedCabinetAudio=audio;
-    audio?.addEventListener('statechange',trackCabinetAudio);
-  }
-  const blocked=audio&&(audio.state==='suspended'||audio.state==='interrupted');
-  const hidden=!blocked||cabinetMuted||document.hidden;
-  if(enableAudio.hidden!==hidden)enableAudio.hidden=hidden;
-}
+// Browsers may suspend Web Audio until a trusted user gesture. Keep sound
+// enabled by default and resume it as part of normal play, not a separate UI.
 function resumeCabinetAudio(event){
   if(!event?.isTrusted)return;
   const audio=Module.SDL2?.audioContext;
-  if(!audio||audio.state==='running'||audio.state==='closed'){trackCabinetAudio();return;}
-  try{audio.resume()?.then(trackCabinetAudio,trackCabinetAudio);}catch{trackCabinetAudio();}
+  if(!audio||audio.state==='running'||audio.state==='closed')return;
+  try{audio.resume()?.catch(()=>{});}catch{/* Retry on the next trusted gesture. */}
 }
-enableAudio.addEventListener('click',event=>{
-  resumeCabinetAudio(event);
-  canvas.focus({preventScroll:true});
-});
-document.addEventListener('visibilitychange',trackCabinetAudio);
 
 function bootCabinet(){
   if(running||!runtimeReady)return;
@@ -454,7 +435,6 @@ function togglePause(){releaseFlightTouch();keys=gamepadKeys=0;pulse(128);}
 function pollGamepad(){
   if(!running)return;
   requestAnimationFrame(pollGamepad);
-  trackCabinetAudio();
   if(!document.hasFocus()||document.hidden){if(gamepadKeys){gamepadKeys=0;Module._galaga_web_input(keys);}padPrevious=~0;return;}
   const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==='standard');
   if(!pad){
@@ -741,7 +721,9 @@ function loseFocus(){
   if(running)Module._galaga_web_input(0);
 }
 window.addEventListener('blur',loseFocus);
+window.addEventListener('pointerdown',resumeCabinetAudio,{capture:true,passive:true});
 window.addEventListener('pointerup',resumeCabinetAudio,{capture:true,passive:true});
+window.addEventListener('touchend',resumeCabinetAudio,{capture:true,passive:true});
 window.addEventListener('keydown',resumeCabinetAudio,{capture:true});
 function activeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
 function changeFullscreen(exitOnly=false){

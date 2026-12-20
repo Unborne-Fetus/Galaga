@@ -24,7 +24,9 @@ def main():
         page.on('request',lambda request:runtime_requests.append(request.url))
         page.goto(args.url,wait_until='networkidle')
         page.locator('#play:not([disabled])').wait_for(timeout=30000)
+        assert not page.locator('#enable-audio').count(), 'An extra sound control exists before play'
         page.locator('#play').click()
+        page.wait_for_function("testAudioContexts.some(c => c.state === 'running')", timeout=10000)
         page.wait_for_function('Module._galaga_get_frame()>200',timeout=10000)
         page.keyboard.press('Enter')
         page.wait_for_function('Module._galaga_get_stage()>=1 && Module._galaga_get_player_x()>0 && Module._galaga_get_frame()>650',timeout=20000)
@@ -144,7 +146,7 @@ def main():
         tokens=[parse_qs(urlsplit(url).query)['build'][0] for url in requested.values()]
         assert len(tokens[0])==64 and tokens[0]==tokens[1],f'Unmatched build cache tokens: {requested}'
         state=page.evaluate('({frame:Module._galaga_get_frame(),stage:Module._galaga_get_stage(),shots:Module._galaga_get_shots(),audio:testAudioContexts.map(c=>c.state)})')
-        assert page.locator('#enable-audio').is_hidden(), 'Sound prompt persisted after the browser resumed audio'
+        assert not page.locator('#enable-audio').count(), 'An extra sound control exists during play'
         assert 'running' in state['audio'],f'Browser audio context is not running: {state}'
         page.set_viewport_size({'width':2560,'height':1080})
         page.wait_for_function('canvas.width/canvas.height > 2.5')
