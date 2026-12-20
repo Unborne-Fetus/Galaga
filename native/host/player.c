@@ -190,7 +190,7 @@ static void toggle_pixels(void) {
     announce_view();
 }
 #ifdef __EMSCRIPTEN__
-static int web_width,web_height,web_playing,web_player_blast;
+static int web_width,web_height,web_playing;
 void galaga_web_resize(int width,int height) {
     if(width>0 && width<=4096 && height>0 && height<=4096) {
         web_width=width;web_height=height;
@@ -223,7 +223,7 @@ static void show_pause(int show) {
 #ifdef __EMSCRIPTEN__
     if(show){web_point_pending=0;web_touch_target=-1;galaga_set_touch_target(-1);galaga_set_pointer_aim(0,0);}
 #endif
-    if(show) save_profile();
+    if(show){galaga_clear_fire_request();save_profile();}
     if(audio) SDL_ClearQueuedAudio(audio);
     next_frame=0;
 #ifndef __EMSCRIPTEN__
@@ -641,12 +641,6 @@ static int tick(const GalagaFrame *f,void *unused) {
         else if(f->number>600) keys|=(f->number/120)%2?GALAGA_LEFT:GALAGA_RIGHT;
     }
 #ifdef __EMSCRIPTEN__
-    // A single visual event on the player's real explosion edge. A wingman,
-    // enemy, tractor beam, classic view, or camera switch cannot trigger it.
-    const int player_blast=playing && f->stage && (f->blast_mask&(UINT64_C(1)<<(0x62/2)));
-    if(player_blast && !web_player_blast && cockpit && !paused && !scores_visible)
-        EM_ASM({if(Module.galagaCockpitExplosion)Module.galagaCockpitExplosion();});
-    web_player_blast=player_blast;
     galaga_set_touch_target(playing && f->stage && !paused && !scores_visible && !f->initials_entry?web_touch_target:-1);
     unsigned target_x=0,target_y=0;
     if(!playing || !f->stage || paused || scores_visible || !cockpit || !f->positions[0x62])
@@ -711,6 +705,11 @@ int main(int argc,char **argv) {
     SDL_SetWindowMinimumSize(window,GALAGA_WIDTH,GALAGA_HEIGHT);
     voxel=galaga_voxel_create();
     if(!voxel) { fputs("Could not initialize the voxel renderer.\n",stderr);SDL_Quit();return 1; }
+#ifdef __EMSCRIPTEN__
+    galaga_voxel_set_reduced_effects(voxel,EM_ASM_INT({
+        return Number(!!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches));
+    }));
+#endif
     SDL_AudioSpec wanted,got; SDL_zero(wanted);
     wanted.freq=GALAGA_AUDIO_RATE;wanted.format=AUDIO_S16SYS;wanted.channels=2;wanted.samples=1024;
     audio=SDL_OpenAudioDevice(0,0,&wanted,&got,0);

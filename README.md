@@ -85,6 +85,12 @@ The remastered audio interpolates the original voice waveforms, separates them
 gently in stereo, and places synthesized explosions on the matching side.
 The original audio option retains the cabinet PCM mix.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
+Live firing uses one 11-tick cooldown (181.5 ms instead of the prior 132 ms
+autofire interval), shared by keyboard, controller, mouse aiming, and touch.
+The first shot is immediate. A paired fighter launches both projectiles
+together; the cooldown does not limit concurrent in-flight shots. The
+original-pixel camera uses the same live rules; the title/attract demo retains
+its original shot behavior.
 The cockpit has an adaptive render buffer that can trade resolution for frame
 pacing during sustained load without changing the arcade simulation. Ship
 surface strips are cached to reduce geometry work. Projectiles leave short

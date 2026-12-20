@@ -1343,6 +1343,8 @@ void f_1F04(void)
     {
         return;
     }
+    if(glbls9200.game_state==IN_GAME_MODE &&
+       (!galaga_fire_ready() || !mrw_sprite.posn[SPR_IDX_SHIP].b0)) return;
     if(galaga_touch_target()>=0 && glbls9200.game_state==IN_GAME_MODE) {
         if(mrw_sprite.posn[SPR_IDX_SHIP].b0) galaga_mobile_rocket_spawn(0);
     } else rckt_sprite_init();
@@ -1460,6 +1462,7 @@ void galaga_rocket_spawn_into(uint8 E,uint8 *pushDE,int pointer)
     b_9AA0[0x0F] = 1; // sound-fx count/enable, shot-sound
 
     plyr_actv.shot_ct +=1;
+    if(glbls9200.game_state==IN_GAME_MODE) galaga_fire_launched();
 }
 
 /*=============================================================================

@@ -44,6 +44,30 @@ static int desktop_tick(const GalagaFrame *f,void *user) {
     return n<960;
 }
 
+typedef struct { unsigned mode,last,seen,exact,too_fast; } Cadence;
+static int cadence_tick(const GalagaFrame *f,void *user) {
+    Cadence *s=user;
+    const unsigned n=(unsigned)f->number;
+    unsigned keys=n==180?GALAGA_START:0;
+    if(n==550) s->seen=f->shots; // Ignore the previous cabinet session and pre-game animation.
+    if(n>=550 && n<720) {
+        if(s->mode==0) keys|=GALAGA_AUTO_FIRE;
+        if(s->mode==1 && !(n&1)) keys|=GALAGA_FIRE;
+        if(s->mode==2 && n%3==0) galaga_set_pointer_aim(112,145);
+        if(s->mode==3) galaga_set_touch_target(112);
+    } else galaga_set_touch_target(-1);
+    galaga_set_input(keys);
+    if(f->shots>s->seen) {
+        if(s->last) {
+            const unsigned gap=n-s->last;
+            s->exact+=gap==GALAGA_FIRE_COOLDOWN_TICKS;
+            s->too_fast+=gap<GALAGA_FIRE_COOLDOWN_TICKS;
+        }
+        s->last=n;
+        s->seen=f->shots;
+    }
+    return n<800;
+}
 int main(void) {
     Stats s={0};
     galaga_run(tick,&s);
@@ -54,5 +78,13 @@ int main(void) {
     galaga_run(desktop_tick,&d);
     printf("desktop live=%u stock=%u overflow=%u shots=%u angled overflow=%d\n",
         d.active,d.stock,d.overflow,d.shots,d.pointed);
-    return !(touch && d.stock==2 && d.active>2 && d.overflow && d.shots>20 && d.pointed);
+    int timing=1;
+    for(unsigned mode=0;mode<4;++mode) {
+        Cadence c={.mode=mode};
+        galaga_run(cadence_tick,&c);
+        printf("cadence mode=%u: %u launches, %u exact %u-tick gaps, %u too fast\n",
+               c.mode,c.seen,c.exact,GALAGA_FIRE_COOLDOWN_TICKS,c.too_fast);
+        timing&=c.seen>=10 && c.exact>=8 && !c.too_fast;
+    }
+    return !(touch && d.stock==2 && d.active>2 && d.overflow && d.shots>=16 && d.pointed && timing);
 }

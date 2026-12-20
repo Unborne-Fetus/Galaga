@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "galaga_scores.h"
 
-enum { GALAGA_PLAYING = 3 };
+enum { GALAGA_PLAYING = 3, GALAGA_FIRE_COOLDOWN_TICKS = 11 };
 enum GalagaKey {
     GALAGA_LEFT=1, GALAGA_RIGHT=2, GALAGA_FIRE=4,
     GALAGA_START=8, GALAGA_COIN=16, GALAGA_AUTO_FIRE=32, GALAGA_START_P2=65536
@@ -32,6 +32,9 @@ typedef int (*GalagaFrameCallback)(const GalagaFrame*, void*);
 /* Run recovered game functions; callback returns zero to close the game. */
 int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
+int galaga_fire_ready(void);
+void galaga_fire_launched(void);
+void galaga_clear_fire_request(void);
 void galaga_set_touch_target(int x);
 int galaga_touch_target(void);
 void galaga_mobile_rocket_spawn(int pointer);

@@ -85,6 +85,12 @@ def main():
         page.get_by_role('button',name='Scores',exact=True).click()
         board=page.get_by_role('dialog',name='Scores',exact=True)
         board.wait_for(state='visible')
+        assert board.evaluate("e=>e.closest('#screen')!==null")
+        assert board.locator('#board-raster-title').evaluate("""canvas => {
+          const pixels=canvas.getContext('2d').getImageData(0,0,224,16).data;
+          return pixels.some((v,i)=>i%4===3 && v===255);
+        }"""), 'The cabinet title was not rasterized'
+        assert board.locator('#leaderboard-rows li canvas').count()==5
         assert board.get_by_role('combobox',name='Board').input_value()=='local'
         assert not score_requests
         assert board.get_by_role('button',name='Share score').count()==0
@@ -125,6 +131,7 @@ def main():
         tokens=[parse_qs(urlsplit(url).query)['build'][0] for url in requested.values()]
         assert len(tokens[0])==64 and tokens[0]==tokens[1],f'Unmatched build cache tokens: {requested}'
         state=page.evaluate('({frame:Module._galaga_get_frame(),stage:Module._galaga_get_stage(),shots:Module._galaga_get_shots(),audio:testAudioContexts.map(c=>c.state)})')
+        assert page.locator('#enable-audio').is_hidden(), 'Sound prompt persisted after the browser resumed audio'
         assert 'running' in state['audio'],f'Browser audio context is not running: {state}'
         page.set_viewport_size({'width':2560,'height':1080})
         page.wait_for_function('canvas.width/canvas.height > 2.5')
