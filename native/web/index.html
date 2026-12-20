@@ -408,7 +408,7 @@ const boardShare=document.querySelector('#leaderboard-share');
 const boardClose=document.querySelector('#leaderboard-close');
 const boardShared=document.querySelector('#leaderboard-shared');
 const boardEarned=document.querySelector('#leaderboard-earned');
-const boardAPI='https://crackshot-playtest-inbox.r4f86c2gzg.chatgpt.site/api/galaga/scores';
+const boardAPI='https://project-desk-game-api.r4f86c2gzg.chatgpt.site/api/galaga/scores';
 const validBoardName=name=>typeof name==='string'&&/^[A-Z0-9]{1,3}$/.test(name);
 const validBoardScore=score=>Number.isInteger(score)&&score>=1&&score<=999999999;
 const boardOptions={credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
@@ -515,13 +515,13 @@ function handleBoardGamepad(edge){
   }
   return true;
 }
-async function openScores(){
+async function openScores(requested,desktopScore){
   if(boardDialog.open)return;
   boardRestore=document.activeElement;
   if(running&&playing&&pauseMenu.hidden)togglePause();
-  boardMode.value='local';
-  boardBest=running?Module._galaga_local_score_points?.(0)||0:0;
-  const initials=boardBest?localBoardInitials(0):'';
+  boardMode.value=requested==='classic'||requested==='cockpit'?requested:'local';
+  boardBest=desktopScore?.points??(running?Module._galaga_local_score_points?.(0)||0:0);
+  const initials=desktopScore?.initials??(boardBest?localBoardInitials(0):'');
   boardInitials.value=validBoardName(initials)?initials:'';
   boardShare.disabled=boardInitials.disabled=!validBoardScore(boardBest)||!globalThis.crypto?.randomUUID;
   boardEarned.textContent=validBoardScore(boardBest)?'Best local score: '+boardBest.toLocaleString():
@@ -586,6 +586,11 @@ window.addEventListener('keydown',event=>{
       event.preventDefault();if(!event.repeat&&!boardSending)boardDialog.close();
     }
     event.stopImmediatePropagation();return;
+  }
+  if(running&&event.code==='F5'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(!event.repeat)openScores(Module._galaga_get_view()?'cockpit':'classic');
+    return;
   }
   if(running&&event.code==='F4'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
     event.preventDefault();event.stopImmediatePropagation();if(!event.repeat){if(scoreVisible)pulse(32768);else openScores();}return;

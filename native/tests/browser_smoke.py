@@ -82,6 +82,7 @@ def main():
         paused_at=page.evaluate('Module._galaga_get_frame()')
         score_requests=[]
         def mock_scores(route):
+            assert route.request.url.startswith('https://project-desk-game-api.r4f86c2gzg.chatgpt.site/api/galaga/scores?')
             mode='cockpit' if 'mode=cockpit' in route.request.url else 'classic'
             score_requests.append((route.request.method,mode))
             route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':mode}],'mode':mode},
@@ -107,6 +108,13 @@ def main():
         page.keyboard.press('Escape')
         board.wait_for(state='hidden')
         assert page.evaluate('document.activeElement.id')=='pause-scores'
+        page.keyboard.press('F5')
+        board.wait_for(state='visible')
+        assert board.get_by_role('combobox',name='Board').input_value()=='classic'
+        board.get_by_text('ZAB',exact=False).wait_for()
+        assert score_requests==[('GET','cockpit'),('GET','classic')]
+        page.keyboard.press('Escape')
+        board.wait_for(state='hidden')
         page.keyboard.press('F4')
         board.wait_for(state='visible')
         page.keyboard.press('F4')
