@@ -94,7 +94,7 @@ def main():
                 route.fulfill(status=204,headers=cors)
             elif method=='POST':
                 attempt=sum(m=='POST' for m,_ in score_requests)
-                route.fulfill(status=503 if attempt==1 else 201,json={'accepted':attempt!=1},headers=cors)
+                route.fulfill(status=201,json={'accepted':attempt!=1},headers=cors)
             else:
                 route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':'cockpit'},
                                              {'initials':'QXZ','score':1350,'mode':'classic'}]},headers=cors)
@@ -241,11 +241,11 @@ def main():
             assert not urlsplit(page.url).fragment
             assert board.get_by_role('button',name='Share score').count()==0
             assert not [post for method,post in score_requests if method=='POST']
-        with page.expect_response(lambda res: res.request.method=='POST' and res.status==503):
+        with page.expect_response(lambda res: res.request.method=='POST' and res.status==201):
             page.evaluate('Module.galagaScoreEarned(2370,0x42415a,true)')
         page.wait_for_function("JSON.parse(localStorage.getItem('galaga.pendingScores.v1')).length===1")
         board.get_by_text('Waiting to post 1 score.').wait_for()
-        # Simulate reopening after a temporary failure. The same fresh score
+        # Simulate reopening after a response with no accepted receipt. The same fresh score
         # must be retried and removed only after the server acknowledges it.
         with page.expect_response(lambda res: res.request.method=='POST' and res.status==201):
             page.reload()
