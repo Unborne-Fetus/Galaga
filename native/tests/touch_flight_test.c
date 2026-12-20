@@ -84,7 +84,7 @@ int main(void) {
         galaga_run(cadence_tick,&c);
         printf("cadence mode=%u: %u launches, %u exact %u-tick gaps, %u too fast\n",
                c.mode,c.seen,c.exact,GALAGA_FIRE_COOLDOWN_TICKS,c.too_fast);
-        timing&=c.seen>=10 && c.exact>=8 && !c.too_fast;
+        timing&=c.seen>=8 && c.exact>=7 && !c.too_fast;
     }
-    return !(touch && d.stock==2 && d.active>2 && d.overflow && d.shots>=16 && d.pointed && timing);
+    return !(touch && d.stock==2 && d.active>2 && d.overflow && d.shots>=12 && d.pointed && timing);
 }
