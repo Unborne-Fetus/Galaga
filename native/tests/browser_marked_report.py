@@ -61,7 +61,7 @@ with sync_playwright() as p:
         page.route(endpoint, mock)
         page.goto(url)
         page.wait_for_function("document.querySelector('canvas').hasAttribute('data-ready') && Module._galaga_get_frame()>=180")
-        assert page.locator("#pause-report").is_hidden()
+        assert page.locator("#pause-report").count() == 0
         assert not requests
         if mobile:
             page.locator("#canvas").tap()
@@ -77,7 +77,7 @@ with sync_playwright() as p:
             mobile_touch(session, box, second=True)
             page.wait_for_selector("#pause:not([hidden])")
             session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-            page.locator("#pause-report").tap()
+            page.keyboard.press("n")
         else:
             page.keyboard.press("n")
         page.wait_for_selector("#report-dialog[open]")
@@ -95,7 +95,7 @@ with sync_playwright() as p:
         page.wait_for_selector("#report-dialog", state="hidden")
         assert page.locator("#report-token").input_value() == "" and not requests
         assert page.locator("#pause").is_visible()
-        page.locator("#pause-report").click()
+        page.keyboard.press("n")
         page.locator("#report-token").fill("mock-galaga-upload-token")
         page.locator("#report-category").select_option("controls")
         page.locator("#report-summary").fill('Test "controls"')
@@ -112,7 +112,7 @@ with sync_playwright() as p:
         page.locator("#report-close").click()
         page.locator("#resume").click()
         page.wait_for_function("(prior) => Module._galaga_get_frame()>prior+3", arg=paused_at)
-        assert page.locator("#pause-report").is_hidden()
+        assert page.locator("#pause-report").count() == 0
         if not mobile:
             shots = page.evaluate("Module._galaga_get_shots()")
             page.wait_for_function("document.activeElement===document.querySelector('#canvas')")

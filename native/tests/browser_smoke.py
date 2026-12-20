@@ -75,11 +75,31 @@ def main():
         }"""), 'Pause artwork draws a box behind the standalone lettering'
         page.screenshot(path=str(args.output/'pause-desktop.png'))
         paused_at=page.evaluate('Module._galaga_get_frame()')
-        page.get_by_role('button',name='Local top scores',exact=True).click()
-        page.get_by_role('button',name='Close scores',exact=True).wait_for(state='visible')
+        score_requests=[]
+        def mock_scores(route):
+            mode='cockpit' if 'mode=cockpit' in route.request.url else 'classic'
+            score_requests.append((route.request.method,mode))
+            route.fulfill(json={'scores':[{'initials':'ZAB','score':1950,'mode':mode}],'mode':mode},
+                          headers={'Access-Control-Allow-Origin':'*'})
+        page.route('**/api/galaga/scores?mode=*',mock_scores)
+        page.get_by_role('button',name='Scores',exact=True).click()
+        board=page.get_by_role('dialog',name='Scores',exact=True)
+        board.wait_for(state='visible')
+        assert board.get_by_role('combobox',name='Board').input_value()=='local'
+        assert not score_requests
+        assert board.get_by_role('button',name='Share score').count()==0
         assert page.evaluate('Module._galaga_get_frame()')==paused_at
         page.screenshot(path=str(args.output/'local-scores.png'))
-        page.get_by_role('button',name='Close scores',exact=True).click()
+        board.get_by_role('combobox',name='Board').select_option('cockpit')
+        board.get_by_text('ZAB',exact=False).wait_for()
+        assert score_requests==[('GET','cockpit')]
+        page.keyboard.press('Escape')
+        board.wait_for(state='hidden')
+        assert page.evaluate('document.activeElement.id')=='pause-scores'
+        page.keyboard.press('F4')
+        board.wait_for(state='visible')
+        page.keyboard.press('F4')
+        board.wait_for(state='hidden')
         page.get_by_role('dialog',name='Paused').wait_for(state='visible')
         page.wait_for_timeout(100)
         frozen=page.evaluate('Module._galaga_get_frame()')
@@ -94,45 +114,8 @@ def main():
         page.get_by_role('button',name='Use remastered audio',exact=True).wait_for()
         page.locator('#pause-mute').click()
         page.get_by_role('button',name='Unmute',exact=True).wait_for()
-        page.evaluate("""() => {
-          const actual=window.fetch;
-          window.fetch=(url,params)=>String(url)==='galaga-build.json'&&window.deployedUpdate
-            ?Promise.resolve(new Response(JSON.stringify(window.deployedUpdate),{status:200}))
-            :String(url).includes('api.github.com/repos/Unborne-Fetus/Galaga/releases')
-            ?new Promise((resolve,reject)=>{window.finishCheck=(reply)=>reply
-              ?resolve(new Response(JSON.stringify(reply),{status:200})):reject(new TypeError('offline'));})
-            :actual(url,params);
-        }""")
-        check=page.get_by_role('button',name='Check for updates',exact=True)
-        status=page.locator('#update-status')
-        check.click()
-        assert status.text_content()=='Checking for updates…'
-        page.wait_for_function("typeof window.finishCheck === 'function'")
-        page.evaluate("""window.finishCheck([{tag_name:'v99.0.0'},
-          {tag_name:'native-v90.0.0',draft:true},{tag_name:'native-v42.0.1-rc.10'}])""")
-        page.get_by_text('Update available: v42.0.1-rc.10').wait_for()
-        assert page.get_by_role('link',name='Download update ZIP').get_attribute('href')=='https://github.com/Unborne-Fetus/Galaga/releases/download/native-v42.0.1-rc.10/Galaga-Native-Web.zip'
-        page.evaluate('window.finishCheck=null')
-        check.click()
-        page.wait_for_function("typeof window.finishCheck === 'function'")
-        page.evaluate("window.finishCheck([{tag_name:'native-v0.0.1'}])")
-        page.get_by_text('No newer public release.').wait_for()
-        page.evaluate('window.finishCheck=null')
-        check.click()
-        page.wait_for_function("typeof window.finishCheck === 'function'")
-        page.evaluate("window.finishCheck([{tag_name:'v99.0.0'}])")
-        page.get_by_text('No public release found.').wait_for()
-        page.evaluate('window.finishCheck=null')
-        check.click()
-        page.wait_for_function("typeof window.finishCheck === 'function'")
-        page.evaluate("window.finishCheck(null)")
-        page.get_by_text('Could not check for updates. Try again.').wait_for()
-        page.evaluate("window.deployedUpdate={version:'42.0.3',build:'a'.repeat(64)}")
-        check.click()
-        page.get_by_text('Update ready. Restart the game to install it.').wait_for()
-        restart=page.get_by_role('link',name='Restart to update',exact=True)
-        assert restart.get_attribute('href').endswith('galaga-build='+'a'*64)
-        assert restart.get_attribute('target') is None
+        assert not page.get_by_role('button',name='Check for updates',exact=True).count()
+        assert not page.get_by_role('button',name='Report issue',exact=True).count()
         page.get_by_role('button',name='Resume',exact=True).click()
         page.wait_for_function('(before)=>Module._galaga_get_frame()>before+2',arg=frozen,timeout=2000)
         page.get_by_role('dialog',name='Paused').wait_for(state='hidden')
