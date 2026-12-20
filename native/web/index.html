@@ -3,7 +3,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090b13">
-<meta name="galaga-leaderboard-url" content="">
 <title>Galaga</title>
 <link rel="icon" href="data:,">
 <style>
@@ -45,14 +44,38 @@ canvas{touch-action:none}
     #screen,body.game-running #screen{height:auto;width:min(100%,calc(100svh * 7 / 9));aspect-ratio:7/9}
   }
 }
+#leaderboard{width:min(92vw,28rem);max-height:88vh;max-height:88dvh;overflow:auto;background:#101724;color:#e7eaf3;border:1px solid #536284;border-radius:9px;padding:18px;text-align:left;font:15px/1.45 system-ui,sans-serif}
+#leaderboard::backdrop{background:#000b}
+#leaderboard h2{margin:0 0 12px;font-size:1.3rem}
+#leaderboard :is(input,select){color:#e7eaf3;background:#1b2639;border:1px solid #536284;border-radius:4px;padding:5px 8px;font:inherit}
+#leaderboard-initials{width:5ch;text-transform:uppercase}
+#leaderboard-rows{max-height:35vh;overflow:auto;padding-inline-start:2rem;margin:8px 0;font-variant-numeric:tabular-nums}
+#leaderboard-rows li{padding:3px 6px;border-bottom:1px solid #33415d}
+#leaderboard-rows li span{float:right}
+#leaderboard .leaderboard-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#leaderboard :is(#leaderboard-status,#leaderboard-shared){color:#a0e5ff}
+#leaderboard p:empty{display:none}
 </style>
 <main>
 <header><h1>GALAGA <small id="version" style="font-size:11px;letter-spacing:.1em;color:#a6b7d5"></small></h1><a href="https://github.com/Unborne-Fetus/Galaga/releases" target="_blank" rel="noopener">Release notes</a></header>
-<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="pause-scores" type="button">Local top scores</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Download update ZIP</a></div></div><button type="button" id="score-view" hidden>Close scores</button></div>
-<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button><button id="global-scores" type="button">Global scores</button></nav>
+<div id="screen"><canvas id="canvas" width="672" height="864" tabindex="0" aria-label="Galaga game screen"></canvas><div id="boot"><p id="status">Loading the game…</p><button id="play" disabled>Play</button></div><div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><canvas id="pause-mesh" aria-hidden="true" hidden></canvas><div class="pause-card"><h2 id="pause-title">Paused</h2><button id="resume" type="button">Resume</button><button id="pause-view" type="button">Cockpit view</button><button id="pause-style" type="button">Use original pixels</button><button id="pause-mute" type="button">Mute</button><button id="pause-audio" type="button">Use original audio</button><button id="pause-scores" type="button">Local top scores</button><button id="global-scores" type="button">Global scores</button><button id="check-update" type="button">Check for updates</button><p id="update-status" role="status" aria-live="polite"></p><a id="open-update" target="_blank" rel="noopener" hidden>Download update ZIP</a></div></div><button type="button" id="score-view" hidden>Close scores</button></div>
+<nav aria-label="Game controls"><button data-key="1" aria-label="Move left">←</button><button data-key="2" aria-label="Move right">→</button><button data-key="4">Fire</button><button data-key="8">Start</button><button data-key="65536" id="start-two">2 Players</button><button id="camera" type="button">Cockpit view</button><button id="pause-button" type="button">Pause</button></nav>
 <p><kbd>Enter</kbd> start · <kbd>2</kbd> two players · <kbd>← →</kbd> / <kbd>A D</kbd> move · <kbd>Space</kbd> / <kbd>J</kbd> fire · <kbd>X</kbd> autofire · <kbd>Tab</kbd> switch view · <kbd>F2</kbd> arcade graphics · <kbd>F3</kbd> audio · <kbd>F4</kbd> scores · <kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
 <footer>Unofficial experimental reconstruction. Not affiliated with Bandai Namco.</footer>
 </main>
+<dialog id="leaderboard" aria-labelledby="leaderboard-title">
+  <h2 id="leaderboard-title">Global scores</h2>
+  <label>Board <select id="leaderboard-mode"><option value="classic">Classic</option><option value="cockpit">Cockpit</option></select></label>
+  <p id="leaderboard-status" role="status"></p>
+  <ol id="leaderboard-rows" aria-label="Ranked scores"></ol>
+  <form id="leaderboard-form">
+    <p>Community scores are self-reported. Only share your initials and best local score if you want them on the public board.</p>
+    <p id="leaderboard-earned"></p>
+    <label>Initials <input id="leaderboard-initials" required pattern="[A-Za-z0-9]{1,3}" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    <div class="leaderboard-actions"><button id="leaderboard-share" type="submit">Share score</button><button id="leaderboard-close" type="button" autofocus>Close</button></div>
+  </form>
+  <p id="leaderboard-shared" role="status"></p>
+</dialog>
 <script>
 let running=false,keys=0,gamepadKeys=0,buildToken=String(Date.now()),installedVersion=null;
 let padId=-1,padPrevious=0,padAxis=0,playing=false,scoreVisible=false;
@@ -352,6 +375,7 @@ function togglePause(){releaseFlightTouch();keys=gamepadKeys=0;pulse(128);}
 function pollGamepad(){
   if(!running)return;
   requestAnimationFrame(pollGamepad);
+  if(boardDialog.open)return;
   if(!document.hasFocus()||document.hidden){if(gamepadKeys){gamepadKeys=0;Module._galaga_web_input(keys);}padPrevious=~0;return;}
   const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected&&p.mapping==='standard');
   if(!pad){
@@ -385,39 +409,102 @@ function pollGamepad(){
   if(edge&1)pulse(4);
 }
 const boardButton=document.querySelector('#global-scores');
-function boardUrl(value){
+const boardDialog=document.querySelector('#leaderboard');
+const boardMode=document.querySelector('#leaderboard-mode');
+const boardStatus=document.querySelector('#leaderboard-status');
+const boardRows=document.querySelector('#leaderboard-rows');
+const boardInitials=document.querySelector('#leaderboard-initials');
+const boardShare=document.querySelector('#leaderboard-share');
+const boardClose=document.querySelector('#leaderboard-close');
+const boardShared=document.querySelector('#leaderboard-shared');
+const boardEarned=document.querySelector('#leaderboard-earned');
+const boardAPI='https://crackshot-playtest-inbox.r4f86c2gzg.chatgpt.site/api/galaga/scores';
+const validBoardName=name=>typeof name==='string'&&/^[A-Z0-9]{1,3}$/.test(name);
+const validBoardScore=score=>Number.isInteger(score)&&score>=1&&score<=999999999;
+const boardOptions={credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'};
+let boardRead,boardSending=false,boardBest=0,boardAttempt,boardRestore;
+async function refreshBoard(){
+  boardRead?.abort();
+  const controller=new AbortController();
+  boardRead=controller;
+  const watchdog=setTimeout(()=>controller.abort(),8000);
+  const mode=boardMode.value;
+  boardStatus.textContent='Loading scores…';
+  boardRows.replaceChildren();
   try{
-    const url=new URL(value);
-    const local=url.hostname==='localhost'||url.hostname==='127.0.0.1';
-    if((url.protocol!=='https:' && !(local&&url.protocol==='http:'))||
-        url.username||url.password||url.hash||url.search)return null;
-    return url;
-  }catch{return null;}
+    const response=await fetch(boardAPI+'?mode='+mode,{...boardOptions,signal:controller.signal});
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error();
+    const data=await response.json();
+    if(data?.mode!==mode||!Array.isArray(data.scores)||data.scores.length>25||
+       data.scores.some(row=>!validBoardName(row?.initials)||!validBoardScore(row?.score)||row?.mode!==mode))throw Error();
+    if(boardRead!==controller||!boardDialog.open)return;
+    const rows=data.scores.map(row=>{
+      const item=document.createElement('li'),value=document.createElement('span');
+      item.textContent=row.initials;value.textContent=row.score.toLocaleString();item.append(value);
+      return item;
+    });
+    boardRows.replaceChildren(...rows);
+    boardStatus.textContent=rows.length?'':'No scores on this board yet.';
+  }catch{
+    if(boardRead===controller&&boardDialog.open)
+      boardStatus.textContent='Global scores unavailable. Local scores are still on this device.';
+  }finally{clearTimeout(watchdog);}
 }
-function openGlobalScores(setup){
-  const key='galaga.globalBoard.v1';
-  let local=null;
-  try{local=localStorage.getItem(key);}catch{}
-  let target=boardUrl(local)||boardUrl(document.querySelector('meta[name="galaga-leaderboard-url"]').content);
-  if(setup||!target) {
-    const value=window.prompt('Enter the global scoreboard HTTPS address. Local scores remain available with F4.',target?.href||'');
-    if(!value)return;
-    target=boardUrl(value.trim());
-    if(!target){window.alert('Enter a valid HTTPS scoreboard address.');return;}
-    try{localStorage.setItem(key,target.href);}catch{}
-  }
-  const score=running?Module._galaga_local_score_points?.(0):0;
-  if(score>0){
-    const raw=Module._galaga_local_score_initials?.(0)||0;
-    const i=String.fromCharCode(raw&255,(raw>>>8)&255,(raw>>>16)&255).replace(/\0/g,'');
-    if(/^[A-Z0-9]{1,3}$/.test(i))
-      target.hash=new URLSearchParams({initials:i,points:String(score)}).toString();
-  }
+async function openGlobalScores(){
+  if(boardDialog.open)return;
   if(running&&playing&&pauseMenu.hidden)togglePause();
-  window.open(target.href,'_blank','noopener,noreferrer');
+  boardRestore=document.activeElement;
+  boardMode.value=running&&Module._galaga_get_view?.()?'cockpit':'classic';
+  boardBest=running?Module._galaga_local_score_points?.(0)||0:0;
+  const raw=boardBest?(Module._galaga_local_score_initials?.(0)||0):0;
+  const initials=String.fromCharCode(raw&255,(raw>>>8)&255,(raw>>>16)&255).replace(/\0/g,'');
+  boardInitials.value=validBoardName(initials)?initials:'';
+  boardShare.disabled=boardInitials.disabled=!validBoardScore(boardBest)||!globalThis.crypto?.randomUUID;
+  boardEarned.textContent=validBoardScore(boardBest)?'Best local score: '+boardBest.toLocaleString():
+    'Finish a run and enter initials to save a score before sharing.';
+  boardShared.textContent='';
+  boardDialog.showModal();
+  await refreshBoard();
 }
-boardButton.title='Open scoreboard. Shift-click to connect a different service.';
-boardButton.addEventListener('click',e=>openGlobalScores(e.shiftKey));
+boardButton.addEventListener('click',openGlobalScores);
+boardMode.addEventListener('change',()=>{boardShared.textContent='';refreshBoard();});
+boardClose.addEventListener('click',()=>boardDialog.close());
+boardDialog.addEventListener('cancel',event=>{if(boardSending)event.preventDefault();});
+boardDialog.addEventListener('close',()=>{
+  const previous=boardRead;boardRead=null;previous?.abort();
+  if(boardRestore?.isConnected)boardRestore.focus();
+});
+document.querySelector('#leaderboard-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const initials=boardInitials.value.trim().toUpperCase(),mode=boardMode.value,score=boardBest;
+  if(boardSending||!boardDialog.open||!validBoardName(initials)||!validBoardScore(score)||
+     !['classic','cockpit'].includes(mode)||!globalThis.crypto?.randomUUID)return;
+  const key='galaga.globalSubmission.v1.'+mode;
+  let previous=boardAttempt;
+  try{previous=JSON.parse(localStorage.getItem(key))||previous;}catch{}
+  const id=previous?.initials===initials&&previous?.score===score&&previous?.mode===mode&&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(previous.id)?
+    previous.id:crypto.randomUUID();
+  const attempt={id,initials,score,mode};
+  boardAttempt=attempt;
+  try{localStorage.setItem(key,JSON.stringify(attempt));}catch{}
+  boardSending=true;
+  boardClose.disabled=boardMode.disabled=boardInitials.disabled=boardShare.disabled=true;
+  boardShared.textContent='Sharing score…';
+  const controller=new AbortController(),watchdog=setTimeout(()=>controller.abort(),10000);
+  try{
+    const response=await fetch(boardAPI,{...boardOptions,method:'POST',signal:controller.signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)});
+    if(response.status!==201||(await response.json()).accepted!==true)throw Error();
+    boardShared.textContent='Score shared.';
+    refreshBoard();
+  }catch{boardShared.textContent='Could not confirm sharing. Try again; a retry will not duplicate the score.';}
+  finally{
+    clearTimeout(watchdog);boardSending=false;
+    boardClose.disabled=boardMode.disabled=boardInitials.disabled=boardShare.disabled=false;
+    boardShare.focus();
+  }
+});
 document.querySelector('#pause-button').addEventListener('click',togglePause);
 resume.addEventListener('click',togglePause);
 document.querySelector('#pause-view').addEventListener('click',switchView);
@@ -428,6 +515,7 @@ document.querySelector('#pause-scores').addEventListener('click',()=>pulse(32768
 closeScores.addEventListener('click',()=>pulse(32768));
 document.querySelector('#camera').addEventListener('click',()=>{if(running){switchView();canvas.focus();}});
 window.addEventListener('keydown',event=>{
+  if(boardDialog.open){event.stopImmediatePropagation();return;}
   if(running&&event.code==='F4'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
     event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)pulse(32768);return;
   }
@@ -480,5 +568,6 @@ canvas.addEventListener('contextmenu',event=>event.preventDefault());
   script.onerror=()=>{statusLabel.textContent='Could not load Galaga. Reload to try again.';};
   document.body.append(script);
 })();
+window.addEventListener('keyup',event=>{if(boardDialog.open)event.stopImmediatePropagation();},true);
 </script>
 </html>
