@@ -22,10 +22,12 @@ The previous Godot recreation is preserved in
 
 ## Play and controls
 
-[Download Windows ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Windows.zip)
-· [Download Linux ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Linux.zip)
-· [Download browser build](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.2.0-alpha1/Galaga-Native-Web.zip)
-· [Release notes](https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v0.2.0-alpha1)
+[Play the browser preview](https://unborne-fetus.github.io/Galaga/) · [All releases](https://github.com/Unborne-Fetus/Galaga/releases)
+
+[Download Windows ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.25/Galaga-Native-Windows.zip)
+· [Download Linux ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.25/Galaga-Native-Linux.zip)
+· [Download 0.5.25 browser ZIP](https://github.com/Unborne-Fetus/Galaga/releases/download/native-v0.5.25/Galaga-Native-Web.zip)
+· [0.5.25 release notes](https://github.com/Unborne-Fetus/Galaga/releases/tag/native-v0.5.25)
 
 [Native builds on main](https://github.com/Unborne-Fetus/Galaga/actions/workflows/native.yml)
 produce Windows, Linux and browser packages. Extract the entire desktop ZIP
@@ -50,8 +52,9 @@ argument is needed. Linux needs SDL2 (`libsdl2-2.0-0` on Debian/Ubuntu).
 | F11 | Fullscreen |
 | ↑ / ↓ and Enter | Navigate the desktop pause menu and select |
 
-The browser page also has touch buttons. Click **Play** once to enable the
-game and audio, then use **Start** or Enter. Standard controllers work on desktop
+On the hosted browser preview, tap the playfield or press Enter to start.
+Mobile players drag to steer and hold to fire; tap the bottom-right pause
+icon during a round. The downloadable browser build has a **Play** button. Standard controllers work on desktop
 and in browsers that expose the standard Gamepad mapping: D-pad/stick to move,
 south button to fire, west button for autofire, Start to start/pause, and Back
 to change cameras. On desktop, the D-pad and south button navigate the pause
@@ -85,8 +88,8 @@ The remastered audio interpolates the original voice waveforms, separates them
 gently in stereo, and places synthesized explosions on the matching side.
 The original audio option retains the cabinet PCM mix.
 Video output targets 60 FPS while game logic stays at its original 60.6 Hz.
-Live firing uses one 11-tick cooldown (181.5 ms instead of the prior 132 ms
-autofire interval), shared by keyboard, controller, mouse aiming, and touch.
+Live firing uses one 13-tick cooldown (about 215 ms), shared by keyboard,
+controller, mouse aiming, and touch.
 The first shot is immediate. A paired fighter launches both projectiles
 together; the cooldown does not limit concurrent in-flight shots. The
 original-pixel camera uses the same live rules; the title/attract demo retains
@@ -103,7 +106,9 @@ enemy contacts by family and excludes debris and shots.
 Local Top Scores lists the five best finished games on this device. Enter
 three initials after a qualifying game with Left/Right to change letters, Fire
 to advance, and Start to save. These entries are separate from the cabinet’s
-default 20,000 high score and are not uploaded automatically.
+default 20,000 high score. New qualifying scores with confirmed initials also
+post to the global board on the hosted browser preview and supported desktop
+builds. Older local scores stay on the device.
 
 ## Local two-player arcade
 
@@ -196,7 +201,7 @@ also checks these paths with AddressSanitizer and UndefinedBehaviorSanitizer.
 
 See [notices and upstream attribution](native/NOTICES.md).
 
-### Optional global score sharing
+### Global scores
 
 Local scores need no network. Classic and Cockpit share both the local top five and a single global top 25. In the browser, open **Scores** and select **Global**, or press **F5**. On desktop, **F5** opens that same global board in a browser (`GALAGA_LEADERBOARD_URL` optionally overrides the address). Confirming your initials after a qualifying game automatically posts the new score to the public board. Queued scores retry after a connection problem; older saved scores are not posted retroactively. The community board is self-reported.
 
