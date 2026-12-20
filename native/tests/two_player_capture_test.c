@@ -67,14 +67,14 @@ static int tick(const GalagaFrame *f,void *u) {
                     if(abs(target-sx(f,i))<13) target+=target<120?14:-14;
                 }
             }
-            // Deliberate shot presses from the successful local replay.
+            // Replay presses two ticks earlier to match the 13-tick cadence.
             // Continuous fire used to produce these pulses silently when the
             // two object slots were free. Explicit input does not depend on
             // the old cap and still runs real capture, turn and rescue logic.
             static const unsigned fire_frames[]={
-                872,1200,1208,1248,1256,1600,1608,1648,1656,1672,2000,
-                2008,2032,2040,2064,4400,4408,4432,4456,
-                7032,7040,7072,7088,7104,7136,7152,7168,7184,7192,7200
+                870,1198,1206,1246,1254,1598,1606,1646,1654,1670,1998,
+                2006,2030,2038,2062,4398,4406,4430,4454,
+                7030,7038,7070,7086,7102,7134,7150,7166,7182,7190,7198
             };
             for(unsigned i=0;i<sizeof fire_frames/sizeof fire_frames[0];++i)
                 if(f->number==fire_frames[i]) input|=GALAGA_FIRE;
