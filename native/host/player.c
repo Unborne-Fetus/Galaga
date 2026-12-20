@@ -410,7 +410,7 @@ static void open_global_board(void) {
     if(!site || !site[0])site=cockpit?
         "https://unborne-fetus.github.io/Galaga/?scores=cockpit":
         "https://unborne-fetus.github.io/Galaga/?scores=classic";
-    if(!global_board_address(site)) {
+    else if(!global_board_address(site)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Galaga global scores",
             "The custom leaderboard address is invalid. Clear GALAGA_LEADERBOARD_URL to use the default board. Local scores are available with F4.",window);
         return;
