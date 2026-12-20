@@ -1344,7 +1344,7 @@ void f_1F04(void)
         return;
     }
     if(galaga_touch_target()>=0 && glbls9200.game_state==IN_GAME_MODE) {
-        if(mrw_sprite.posn[SPR_IDX_SHIP].b0) galaga_mobile_rocket_spawn();
+        if(mrw_sprite.posn[SPR_IDX_SHIP].b0) galaga_mobile_rocket_spawn(0);
     } else rckt_sprite_init();
 }
 
@@ -1380,7 +1380,11 @@ static void rckt_sprite_init(void)
     }
     else
     {
-        return; // ret  nz ... no rocket available
+        // The recovered cabinet has two slots; keep them for the normal path
+        // and use the same expandable volley as touch when both are occupied.
+        if(glbls9200.game_state==IN_GAME_MODE && mrw_sprite.posn[SPR_IDX_SHIP].b0)
+            galaga_mobile_rocket_spawn(1);
+        return;
     }
 
     galaga_rocket_spawn_into(E,pushDE,1);

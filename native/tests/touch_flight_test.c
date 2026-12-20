@@ -22,10 +22,37 @@ static int tick(const GalagaFrame *f,void *user) {
     return n<960;
 }
 
+typedef struct { unsigned shots,stock,overflow,active; int pointed; } DesktopStats;
+static int desktop_tick(const GalagaFrame *f,void *user) {
+    DesktopStats *s=user;
+    const unsigned n=(unsigned)f->number;
+    galaga_set_input(n==180?GALAGA_START:n>=550&&n<820?GALAGA_AUTO_FIRE:0);
+    // A separate mouse click while both board projectile slots are in use
+    // must launch from the overflow pool and retain its own aimed path.
+    if(n>=560&&n<740&&f->positions[0x64]&&f->positions[0x66]&&!s->pointed)
+        galaga_set_pointer_aim(38,145);
+    const unsigned stock=(f->positions[0x64]!=0)+(f->positions[0x66]!=0);
+    const unsigned live=stock+f->mobile_rocket_count;
+    if(live>s->active)s->active=live;
+    if(stock>s->stock)s->stock=stock;
+    if(f->mobile_rocket_count>s->overflow)s->overflow=f->mobile_rocket_count;
+    for(unsigned i=0;i<f->mobile_rocket_count;++i) {
+        const GalagaMobileRocket *r=f->mobile_rockets+i;
+        if(r->aim.dy>0&&r->pos[0]!=r->aim.x0)s->pointed=1;
+    }
+    s->shots=f->shots;
+    return n<960;
+}
+
 int main(void) {
     Stats s={0};
     galaga_run(tick,&s);
     printf("drag left=%d right=%d peak mobile=%u legacy slots=%u shots=%u (%u at release) hits=%u final active=%u\n",
         s.left,s.right,s.peak,s.desktop_peak,s.shots,s.steady,s.hits,s.last);
-    return !(s.left&&s.right&&s.peak>2&&!s.desktop_peak&&s.shots>=s.first+12&&s.shots==s.steady&&s.hits&&!s.last);
+    const int touch=s.left&&s.right&&s.peak>2&&!s.desktop_peak&&s.shots>=s.first+12&&s.shots==s.steady&&s.hits&&!s.last;
+    DesktopStats d={0};
+    galaga_run(desktop_tick,&d);
+    printf("desktop live=%u stock=%u overflow=%u shots=%u angled overflow=%d\n",
+        d.active,d.stock,d.overflow,d.shots,d.pointed);
+    return !(touch && d.stock==2 && d.active>2 && d.overflow && d.shots>20 && d.pointed);
 }

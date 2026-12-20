@@ -26,24 +26,29 @@ static unsigned saved_best=GALAGA_SCORE_DEFAULT;
 static GalagaScore table[GALAGA_TOP_COUNT];
 static unsigned board_revision,initials_entry;
 static unsigned aim_x, aim_y, aim_ticks;
-typedef struct { int x0,y0,dx,dy; } PointerRocket;
-static PointerRocket pointer_rockets[2];
+static GalagaPointerRocket pointer_rockets[2];
 void galaga_set_pointer_aim(unsigned x,unsigned y) {
     aim_x=x>0&&x<240&&y>=32&&y<=285?x:0; aim_y=y;
     aim_ticks=aim_x?8u:0u;
 }
 void galaga_pointer_rocket_launch(unsigned slot,unsigned x,unsigned y) {
     if(slot>=2)return;
-    PointerRocket *r=&pointer_rockets[slot];
-    *r=(PointerRocket){0};
+    GalagaPointerRocket *r=&pointer_rockets[slot];
+    *r=(GalagaPointerRocket){0};
     if(!aim_x)return;
     const int dy=(int)y-(int)aim_y;
-    *r=(PointerRocket){(int)x,(int)y,(int)aim_x-(int)x,dy>12?dy:12};
+    *r=(GalagaPointerRocket){(int)x,(int)y,(int)aim_x-(int)x,dy>12?dy:12};
     aim_x=aim_ticks=0;
+}
+GalagaPointerRocket galaga_pointer_rocket_get(unsigned slot) {
+    return slot<2?pointer_rockets[slot]:(GalagaPointerRocket){0};
+}
+void galaga_pointer_rocket_set(unsigned slot,GalagaPointerRocket state) {
+    if(slot<2) pointer_rockets[slot]=state;
 }
 int galaga_pointer_rocket_step(unsigned slot,int y,int *x) {
     if(slot>=2||!x||!pointer_rockets[slot].dy)return 0;
-    const PointerRocket r=pointer_rockets[slot];
+    const GalagaPointerRocket r=pointer_rockets[slot];
     const int travel=r.y0-y, shift=r.dx*travel;
     *x=r.x0+(shift+(shift>=0?r.dy/2:-r.dy/2))/r.dy;
     return 1;

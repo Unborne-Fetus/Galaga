@@ -27,10 +27,6 @@ static int tick(const GalagaFrame *f,void *u) {
         } else if(which==0) {
             const int center=72+(policy/4%7)*16;
             int target=center+32*(int)((f->number/(280+(policy%4)*40))&1);
-            if(!captured && f->capture_stage==CAP_FREE && (policy/28)%3==1 && f->number%400<160)
-                input|=GALAGA_AUTO_FIRE;
-            if(!captured && f->capture_stage==CAP_FREE && (policy/28)%3==2 && f->number%400<80)
-                input|=GALAGA_AUTO_FIRE;
             if(!captured && (f->capture_stage==CAP_DIVE || f->capture_stage==CAP_BEAM)) {
                 if(f->capture_stage==CAP_BEAM) before_capture=f->reserves;
                 if(f->reserves<2) return 0;
@@ -51,7 +47,6 @@ static int tick(const GalagaFrame *f,void *u) {
                     restored=1;
                     if(sy(f,owner_boss)>96 && sy(f,owner_boss)<271) {
                         target=sx(f,owner_boss);
-                        input|=GALAGA_AUTO_FIRE;
                     } else target=84+(policy%6)*12+40*(int)((f->number/190)&1);
                     for(unsigned i=0x68;i<=0x76;i+=2) {
                         const int by=sy(f,i), bx=sx(f,i);
@@ -72,6 +67,17 @@ static int tick(const GalagaFrame *f,void *u) {
                     if(abs(target-sx(f,i))<13) target+=target<120?14:-14;
                 }
             }
+            // Deliberate shot presses from the successful local replay.
+            // Continuous fire used to produce these pulses silently when the
+            // two object slots were free. Explicit input does not depend on
+            // the old cap and still runs real capture, turn and rescue logic.
+            static const unsigned fire_frames[]={
+                872,1200,1208,1248,1256,1600,1608,1648,1656,1672,2000,
+                2008,2032,2040,2064,4400,4408,4432,4456,
+                7032,7040,7072,7088,7104,7136,7152,7168,7184,7192,7200
+            };
+            for(unsigned i=0;i<sizeof fire_frames/sizeof fire_frames[0];++i)
+                if(f->number==fire_frames[i]) input|=GALAGA_FIRE;
             if(sx(f,SPR_IDX_SHIP)>target+2) input|=GALAGA_LEFT;
             if(sx(f,SPR_IDX_SHIP)<target-2) input|=GALAGA_RIGHT;
             saw_p1_ship|=fighter(f);

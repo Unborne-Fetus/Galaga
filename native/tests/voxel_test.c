@@ -97,7 +97,20 @@ static int during_game(const GalagaFrame *f,void *unused) {
             check(before!=frame_hash(pixels,w*h),"camera changes rendered scene");
             check(s.hud_pixels==galaga_voxel_stats(scene).hud_pixels,"camera preserves HUD");
             check(galaga_get_frame()==game_frame && galaga_get_stage()==stage && galaga_get_shots()==shots,"camera leaves game logic alone");
-            check(galaga_voxel_stats(scene).radar_contacts>0 && galaga_voxel_stats(scene).radar_contacts<=40,"radar reports the live formation only");
+            check(galaga_voxel_stats(scene).radar_contacts==0,"the old radar and canopy are gone");
+            check(pixels[(h-2)*w+2]==pixels[(h-2)*w+w-3] &&
+                  (pixels[(h-2)*w+2]&0x00ff0000)>(pixels[(h-2)*w+2]&0x0000ff00)*256u,
+                  "symmetric red trim reaches both bottom corners");
+            check(pixels[(h-3)*w+w/2]==0xffd7dce3u||pixels[(h-3)*w+w/2]==0xffa5adb9u||
+                  pixels[(h-3)*w+w/2]==0xfffff9ecu,"white bridge runs across center");
+            unsigned left_hud=0,right_hud=0;
+            for(int yy=9;yy<40;++yy)for(int xx=8;xx<130;++xx){
+                uint32_t l=pixels[yy*w+xx],r=pixels[yy*w+w-1-xx];
+                left_hud+=l==0xffffffffu||l==0xfff00000u||l==0xffff0000u;
+                right_hud+=r==0xffffffffu||r==0xfff00000u||r==0xffff0000u;
+            }
+            check(left_hud||f->reserves==0,"reserve art moves to top left");
+            check(right_hud||f->stage==0,"stage art moves to top right");
             const GalagaVoxelStats tunnel=galaga_voxel_stats(scene);
             check(tunnel.cockpit_stars>=20 && tunnel.cockpit_outward_stars*10>tunnel.cockpit_stars*9,
                   "cockpit stars move outward in paired, perspective depth lanes");

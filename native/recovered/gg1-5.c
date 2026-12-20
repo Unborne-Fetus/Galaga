@@ -64,7 +64,7 @@ static void hitd_det_rckt(uint8, uint8, uint8);
 static uint8 hitd_dspchr_rckt(uint8, uint8, uint8);
 static uint8 hitd_dspchr_fghtr(uint8, uint8, uint8);
 static uint8 hitd_dspchr(uint8, uint8, uint8);
-static void rckt_man(uint8,int);
+static void rckt_man(uint8);
 static void mctl_fltpn_dspchr(uint8);
 static void mctl_hpos_ck(uint8);
 static void mctl_rotn_incr(uint8);
@@ -902,7 +902,7 @@ static uint8 hitd_det_fghtr(uint8 fghtr_idx, uint8 fx, uint8 fy, uint8 start_off
 ;; OUT:
 ;;  ...
 ;;----------------------------------------------------------------------------*/
-/* Mobile shots share the board's normal missile motion, collision, sound and
+/* Touch and overflow shots share the board's normal missile motion, collision, sound and
  * scoring, but not the two hardware object slots. Recycle storage as shots
  * exit or collide; grow only when the current volley needs more room. */
 static GalagaMobileRocket *mobile_rockets;
@@ -923,7 +923,7 @@ unsigned galaga_get_active_mobile_shots(void) { return mobile_count; }
 static GalagaMobileRocket mobile_scratch_get(void) {
     const unsigned i=SPR_IDX_RCKT0;
     const bpair_t code=mrw_sprite.cclr[i],pos=mrw_sprite.posn[i],attr=mrw_sprite.ctrl[i];
-    return (GalagaMobileRocket){{code.b0,code.b1},{pos.b0,pos.b1},{attr.b0,attr.b1},b_92A4_rockt_attribute[0]};
+    return (GalagaMobileRocket){{code.b0,code.b1},{pos.b0,pos.b1},{attr.b0,attr.b1},b_92A4_rockt_attribute[0],galaga_pointer_rocket_get(0)};
 }
 static void mobile_scratch_set(const GalagaMobileRocket *r) {
     const unsigned i=SPR_IDX_RCKT0;
@@ -931,8 +931,9 @@ static void mobile_scratch_set(const GalagaMobileRocket *r) {
     mrw_sprite.posn[i]=(bpair_t){r->pos[0],r->pos[1]};
     mrw_sprite.ctrl[i]=(bpair_t){r->attr[0],r->attr[1]};
     b_92A4_rockt_attribute[0]=r->velocity;
+    galaga_pointer_rocket_set(0,r->aim);
 }
-void galaga_mobile_rocket_spawn(void) {
+void galaga_mobile_rocket_spawn(int pointer) {
     if(mobile_count==mobile_capacity) {
         const unsigned next=mobile_capacity?mobile_capacity*2u:8u;
         if(next<=mobile_capacity || (size_t)next>SIZE_MAX/sizeof(*mobile_rockets)) return;
@@ -944,7 +945,8 @@ void galaga_mobile_rocket_spawn(void) {
     const GalagaMobileRocket saved=mobile_scratch_get();
     const sprt_mctl_obj_t state=sprt_mctl_objs[SPR_IDX_RCKT0];
     mrw_sprite.cclr[SPR_IDX_RCKT0].b1=9;
-    galaga_rocket_spawn_into(SPR_IDX_RCKT0,&b_92A4_rockt_attribute[0],0);
+    galaga_pointer_rocket_set(0,(GalagaPointerRocket){0});
+    galaga_rocket_spawn_into(SPR_IDX_RCKT0,&b_92A4_rockt_attribute[0],pointer);
     mobile_rockets[mobile_count++]=mobile_scratch_get();
     mobile_scratch_set(&saved);
     sprt_mctl_objs[SPR_IDX_RCKT0]=state;
@@ -952,13 +954,13 @@ void galaga_mobile_rocket_spawn(void) {
 
 void f_06F5(void)
 {
-    rckt_man(0,0);
-    rckt_man(1,0);
+    rckt_man(0);
+    rckt_man(1);
     if(!mobile_count) return;
     const GalagaMobileRocket saved=mobile_scratch_get();
     for(unsigned i=0;i<mobile_count;) {
         mobile_scratch_set(&mobile_rockets[i]);
-        rckt_man(0,1);
+        rckt_man(0);
         if(mrw_sprite.posn[SPR_IDX_RCKT0].b0)
             mobile_rockets[i++]=mobile_scratch_get();
         else
@@ -979,7 +981,7 @@ void f_06F5(void)
 ;; OUT:
 ;;  ...
 ;;----------------------------------------------------------------------------*/
-static void rckt_man(uint8 de,int mobile)
+static void rckt_man(uint8 de)
 {
     uint8 AF, A;
     r16_t HL;
@@ -991,7 +993,7 @@ static void rckt_man(uint8 de,int mobile)
     {
         int aim_x=0;
         const int aim_y=mrw_sprite.posn[hl].b1+256*(mrw_sprite.ctrl[hl].b1&1)-6;
-        const int aimed=!mobile && galaga_pointer_rocket_step(de,aim_y,&aim_x);
+        const int aimed=galaga_pointer_rocket_step(de,aim_y,&aim_x);
         // if horizontal orientation, dY = A' ... adusted displacement in dY
         AF = b_92A4_rockt_attribute[de] & 0x07; // I thought it was only bits 1:2 ? ... bit7=orientation, bit6=flipY, bit5=flipX, 1:2=displacement
 

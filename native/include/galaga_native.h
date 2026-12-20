@@ -8,7 +8,11 @@ enum GalagaKey {
     GALAGA_LEFT=1, GALAGA_RIGHT=2, GALAGA_FIRE=4,
     GALAGA_START=8, GALAGA_COIN=16, GALAGA_AUTO_FIRE=32, GALAGA_START_P2=65536
 };
-typedef struct { uint8_t code[2],pos[2],attr[2],velocity; } GalagaMobileRocket;
+typedef struct { int x0,y0,dx,dy; } GalagaPointerRocket;
+typedef struct {
+    uint8_t code[2],pos[2],attr[2],velocity;
+    GalagaPointerRocket aim;
+} GalagaMobileRocket;
 typedef struct GalagaFrame {
     uint64_t number;
     unsigned game_state, stage, reserves, enemies, shots, hits;
@@ -30,7 +34,7 @@ int galaga_run(GalagaFrameCallback callback, void *user);
 void galaga_set_input(unsigned keys);
 void galaga_set_touch_target(int x);
 int galaga_touch_target(void);
-void galaga_mobile_rocket_spawn(void);
+void galaga_mobile_rocket_spawn(int pointer);
 void galaga_mobile_rocket_reset(void);
 void galaga_mobile_rocket_dispose(void);
 const GalagaMobileRocket *galaga_mobile_rockets(unsigned *count);
@@ -38,6 +42,8 @@ unsigned galaga_get_active_mobile_shots(void);
 /* One visual-host aim request, never used by default desktop/arcade input. */
 void galaga_set_pointer_aim(unsigned x,unsigned y);
 void galaga_pointer_rocket_launch(unsigned slot,unsigned x,unsigned y);
+GalagaPointerRocket galaga_pointer_rocket_get(unsigned slot);
+void galaga_pointer_rocket_set(unsigned slot,GalagaPointerRocket state);
 int galaga_pointer_rocket_step(unsigned slot,int y,int *x);
 void galaga_set_saved_best(unsigned score);
 void galaga_set_score_table(const GalagaScore *scores);
