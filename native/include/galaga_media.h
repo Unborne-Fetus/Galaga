@@ -10,6 +10,7 @@ extern const uint8_t galaga_characters[4096], galaga_sprites[8192];
 uint8_t galaga_glyph_row(char letter,unsigned y);
 void galaga_draw(const GalagaFrame *frame, uint32_t pixels[GALAGA_WIDTH*GALAGA_HEIGHT]);
 void galaga_mix_audio(int16_t *samples, size_t count);
-/* count is sample frames, each with an interleaved left and right value. */
-void galaga_mix_stereo(const GalagaFrame *,int16_t *samples,size_t count,int original);
+/* Count is interleaved stereo sample frames. A negative listener selects the
+ * arcade mix; otherwise listener_x is the cockpit camera in board pixels. */
+void galaga_mix_stereo(const GalagaFrame *,int16_t *samples,size_t count,int original,int listener_x);
 #endif

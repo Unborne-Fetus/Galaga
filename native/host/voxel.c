@@ -382,6 +382,13 @@ static void streak_step(GalagaVoxel *v,const GalagaFrame *f) {
         s->points[0]=(StreakPoint){x,y};
     }
 }
+static float cockpit_listener(const GalagaVoxel *v,int w,int h) {
+    const float follow=h>0?fmaxf(.25f,fminf(1.f,(w/(float)h-.7f)*1.6f)):.6f;
+    return 112.f+(v->camera_x-112.f)*follow;
+}
+float galaga_voxel_cockpit_listener(const GalagaVoxel *v) {
+    return v?cockpit_listener(v,v->w,v->h):112.f;
+}
 void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     if(v->started && v->last==f->number) return;
     const int new_scene=!v->started || f->number<v->last ||
@@ -744,8 +751,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     v->cx=w*.5f;v->cy=h*(pilot?.44f:.5f);v->focal=fminf(h*1.47f,w*1.23f);
     unsigned ship=f->positions[0x62];
     v->aim=ship>=16 && ship<=238?ship-8.f:112.f;
-    float follow=fmaxf(.25f,fminf(1.f,(w/(float)h-.7f)*1.6f));
-    v->pilot=112.f+(v->camera_x-112.f)*follow;
+    v->pilot=cockpit_listener(v,w,h);
     v->view=pilot?COCKPIT:ARCADE;
     memset(&v->stats,0,sizeof(v->stats));
     memset(v->depth,0,n*sizeof(*v->depth));

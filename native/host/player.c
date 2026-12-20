@@ -660,7 +660,8 @@ static int tick(const GalagaFrame *f,void *unused) {
     galaga_voxel_step(voxel,f);
     if(galaga_render_tick(f->number)) present(f);
     int16_t samples[GALAGA_SAMPLES_PER_FRAME*2];
-    galaga_mix_stereo(f,samples,GALAGA_SAMPLES_PER_FRAME,classic_audio);
+    const int listener=cockpit && f->stage && playing?(int)galaga_voxel_cockpit_listener(voxel):-1;
+    galaga_mix_stereo(f,samples,GALAGA_SAMPLES_PER_FRAME,classic_audio,listener);
     if(audio) {
         if(muted) memset(samples,0,sizeof(samples));
         if(SDL_GetQueuedAudioSize(audio)>sizeof(samples)*5) SDL_ClearQueuedAudio(audio);

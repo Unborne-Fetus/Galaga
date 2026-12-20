@@ -25,6 +25,7 @@ void galaga_star_seeds(const GalagaFrame *f, GalagaStarPixel draw, void *user);
 void galaga_beam_pixels(const GalagaFrame *f, GalagaStarPixel draw, void *user);
 void galaga_tile_pixels(const GalagaFrame *f, uint32_t out[GALAGA_WIDTH*GALAGA_HEIGHT]);
 /* Keep effects ticks separate from display frames so the arcade clock is unchanged. */
+float galaga_voxel_cockpit_listener(const GalagaVoxel *v);
 void galaga_voxel_step(GalagaVoxel *v, const GalagaFrame *f);
 int galaga_voxel_render(GalagaVoxel *v, const GalagaFrame *f, int cockpit,
                         int width, int height, const uint32_t **pixels);
