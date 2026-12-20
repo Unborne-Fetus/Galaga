@@ -6,8 +6,7 @@
 
 typedef struct { float x,y,z; } Vec;
 typedef struct { float x,y,d; } Point;
-typedef struct { Vec origin,velocity; uint64_t born; uint32_t color; } Particle;
-enum { DEATH_WASH_FRAMES=32 };
+typedef struct { Vec origin,velocity; uint64_t born; uint32_t color; unsigned from_local_ship; } Particle;
 enum { PARTICLES=2048, DEBRIS_AGE=49, DEBRIS_COUNT=58, SHOT_SLOTS=10, TAIL_POINTS=10 };
 typedef struct { float x,y; } StreakPoint;
 typedef struct { uint32_t offset,color; } HudPixel;
@@ -28,8 +27,7 @@ struct GalagaVoxel {
     unsigned last_player, last_game_state;
     uint64_t last,blasts;
     unsigned emitted;
-    int started, last_pilot, death_wash, reduce_effects;
-    uint64_t death_frame;
+    int started, last_pilot, death_sprite, reduce_effects;
     Particle debris[PARTICLES];
     uint32_t overlay[GALAGA_WIDTH*GALAGA_HEIGHT];
     HudPixel *hud_pixels;
@@ -389,7 +387,7 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     const int new_scene=!v->started || f->number<v->last ||
         f->game_state!=v->last_game_state || (f->two_player && f->player!=v->last_player);
     if(new_scene) {
-        v->camera_x=112.f; v->emitted=0; v->blasts=0; v->death_wash=0;
+        v->camera_x=112.f; v->emitted=0; v->blasts=0; v->death_sprite=0;
         memset(v->motion,0,sizeof(v->motion));
         memset(v->streaks,0,sizeof(v->streaks));
     }
@@ -402,11 +400,10 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
     v->started=1; v->last=f->number;
     uint64_t new_blasts=f->blast_mask&~v->blasts;
     v->blasts=f->blast_mask;
-    if(!new_scene && v->last_pilot && f->stage && f->game_state==GALAGA_PLAYING &&
-       (new_blasts&(UINT64_C(1)<<(0x62/2)))) {
-        v->death_frame=f->number;
-        v->death_wash=1;
-    }
+    const uint64_t local_ship=UINT64_C(1)<<(0x62/2);
+    if(!(f->blast_mask&local_ship))v->death_sprite=0;
+    else if(!new_scene && v->last_pilot && f->stage && f->game_state==GALAGA_PLAYING &&
+            (new_blasts&local_ship))v->death_sprite=1;
     motion_step(v,f);
     streak_step(v,f);
     for(unsigned slot=0;slot<128 && new_blasts;slot+=2) {
@@ -423,7 +420,7 @@ void galaga_voxel_step(GalagaVoxel *v,const GalagaFrame *f) {
             float side=sqrtf(1.f-vz*vz),speed=.28f+unit(seed+2u)*.94f;
             Particle p={{x+w*.5f,y+h*.5f,0.f},
                 {cosf(angle)*side*speed,sinf(angle)*side*speed,vz*speed},
-                f->number,sparks[seed%5]};
+                f->number,sparks[seed%5],slot==0x62};
             v->debris[(v->emitted++)%PARTICLES]=p;
         }
     }
@@ -562,48 +559,26 @@ static void cockpit_corner_hud(GalagaVoxel *v,const GalagaFrame *f) {
         }
     }
 }
-/* Ship destruction rolls a hot wash across the entire viewport. The
-   central plume cools while the outside edges are still tinted. No strobe. */
-static void cockpit_death_wash(GalagaVoxel *v,uint64_t frame) {
-    if(!v->death_wash||frame<v->death_frame)return;
-    unsigned age=(unsigned)(frame-v->death_frame),duration=v->reduce_effects?24u:DEATH_WASH_FRAMES;
-    if(age>=duration)return;
-    const unsigned weight=v->reduce_effects?(age<5?40u+age*10u:(duration-age)*90u/(duration-5u)):
-        age<6?28u+age*33u:(duration-age)*224u/(duration-6u);
-    if(!weight)return;
-    ++v->stats.cockpit_death_wash_frames;
-    const int w=v->w,h=v->h;
-    const int block=w<h?w/160:h/160;
-    const int cell=block<2?2:block;
-    for(int sy=0;sy<h;sy+=cell) {
-        for(int sx=0;sx<w;sx+=cell) {
-            const unsigned nx=(unsigned)abs(2*sx-w)*96u/(unsigned)w;
-            const unsigned ny=(unsigned)abs(sy-h*7/10)*112u/(unsigned)h;
-            const unsigned depth=nx+ny;
-            unsigned hot=depth<132u?132u-depth:0u;
-            unsigned rim=0;
-            if(v->reduce_effects)hot=0;
-            else {
-                const int front=8+(int)age*7;
-                const int fuzz=(int)(hash32((unsigned)(sx/cell)*64301u^(unsigned)(sy/cell)*23711u)&15u)-7;
-                const int gap=abs((int)depth+fuzz-front);
-                if(gap<15)rim=(unsigned)(15-gap)*4u;
-            }
-            const unsigned glow=hot+rim>163u?163u:hot+rim;
-            const unsigned shade_r=90u+glow;
-            const unsigned shade_g=21u+hot*3u/4u+rim*2u/3u;
-            const unsigned shade_b=17u+hot/2u+rim/3u;
-            const size_t xe=(size_t)(sx+cell<w?sx+cell:w),ye=(size_t)(sy+cell<h?sy+cell:h);
-            const unsigned keep=255u-weight;
-            for(size_t y=(size_t)sy;y<ye;++y) for(size_t x=(size_t)sx;x<xe;++x) {
-                uint32_t *p=&v->rgb[y*(size_t)w+x],prev=*p;
-                unsigned r=(((prev>>16)&255u)*keep+shade_r*weight+127u)/255u;
-                unsigned g=(((prev>>8)&255u)*keep+shade_g*weight+127u)/255u;
-                unsigned b=((prev&255u)*keep+shade_b*weight+127u)/255u;
-                *p=0xff000000u|(r<<16)|(g<<8)|b;
-            }
-        }
+/* Screen-space copy of the live cabinet ship-loss sprite. The original
+   frame, palette and transparency are untouched; only magnification changes. */
+static void cockpit_death_sprite(GalagaVoxel *v,const GalagaFrame *f) {
+    if(!v->death_sprite || !(f->blast_mask&(UINT64_C(1)<<(0x62/2))))return;
+    uint32_t art[1024];
+    int sx,sy,sw,sh;
+    if(!galaga_sprite_pixels(f,0x62,art,&sx,&sy,&sw,&sh))return;
+    const float fill=fmaxf((float)v->w/sw,(float)v->h/sh);
+    const float small=fminf((float)v->w/sw,(float)v->h/sh);
+    const int step=(int)fmaxf(1.f,ceilf(v->reduce_effects?small*.52f:fill*1.15f));
+    const int left=(v->w-sw*step)/2,top=(v->h-sh*step)/2;
+    for(int j=0;j<sh;++j)for(int i=0;i<sw;++i) {
+        const uint32_t color=art[j*sw+i];
+        if(!color)continue;
+        const int x=left+i*step,y=top+j*step;
+        const int x0=x<0?0:x,x1=x+step<v->w?x+step:v->w;
+        const int y0=y<0?0:y,y1=y+step<v->h?y+step:v->h;
+        for(int row=y0;row<y1;++row)for(int col=x0;col<x1;++col)v->rgb[(size_t)row*v->w+col]=color;
     }
+    ++v->stats.cockpit_death_sprite_frames;
 }
 static void beam_voxel(int x,int y,uint32_t color,void *user) {
     GalagaVoxel *v=user;
@@ -662,6 +637,7 @@ static void render_particles(GalagaVoxel *v,uint64_t frame) {
     unsigned count=v->emitted<PARTICLES?v->emitted:PARTICLES;
     for(unsigned i=0;i<count;++i) {
         const Particle *p=&v->debris[i];
+        if(v->view==COCKPIT && p->from_local_ship)continue;
         uint64_t age=frame-p->born;
         if(age>=DEBRIS_AGE) continue;
         float t=(float)age;
@@ -748,7 +724,7 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     if(cockpit==GALAGA_VIEW_ORIGINAL) {
         memset(&v->stats,0,sizeof v->stats);
         original_view(v,f,w,h);
-        v->last_pilot=0; v->death_wash=0;
+        v->last_pilot=0; v->death_sprite=0;
         *pixels=v->rgb;
         return 1;
     }
@@ -774,7 +750,8 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     const float wingbeat=pilot?.65f+2.65f*sinf((float)(f->number%64)*.09817477f):0.f;
     for(unsigned i=0;i<128;i+=2) {
         int x,y,sw,sh;
-        if(pilot && (i==0x62 || (i==0x60 && f->dual_fighter)) && !(f->blast_mask&(UINT64_C(1)<<(i/2)))) continue;
+        if(pilot && (i==0x62 || (i==0x60 && f->dual_fighter)) &&
+           (!(f->blast_mask&(UINT64_C(1)<<(i/2))) || (i==0x62 && v->death_sprite))) continue;
         if(!galaga_sprite_pixels(f,i,sprite,&x,&y,&sw,&sh)) continue;
         for(int j=0;j<sw*sh;++j) if(sprite[j]) {
             if(i>=0x68 && i<=0x76) ++v->stats.enemy_shot_pixels;
@@ -849,8 +826,8 @@ int galaga_voxel_render(GalagaVoxel *v,const GalagaFrame *f,int cockpit,int w,in
     v->cy=h*.5f;
     v->scale=fminf(fmaxf(1.f,w-6.f)/(float)GALAGA_WIDTH,fmaxf(1.f,h-8.f)/(float)GALAGA_HEIGHT);
     tile_layer(v,f,pilot);
-    if(pilot)cockpit_death_wash(v,f->number);
-    else v->death_wash=0;
+    if(pilot)cockpit_death_sprite(v,f);
+    else v->death_sprite=0;
     v->last_pilot=pilot;
     *pixels=v->rgb;
     return 1;
