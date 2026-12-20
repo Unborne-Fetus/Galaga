@@ -200,16 +200,6 @@ See [notices and upstream attribution](native/NOTICES.md).
 
 Local scores need no network. The separate [community scoreboard service](online-leaderboard/README.md) can be connected when hosted. On Web select **Global scores**; desktop uses **F5** with `GALAGA_LEADERBOARD_URL` configured. Opening it never submits a score. The community board is self-reported.
 
-### Private playtest reports
+### Playtest feedback
 
-During a run, press **N** in the Windows player or on the hosted web game.
-On touch, use the existing two-finger pause gesture and select **Report issue**.
-Enter the separate Galaga upload-only token provided by the playtest organizer.
-Opening or closing the form does not send anything. **Send report** sends
-only the title and details you entered, selected category, game version,
-platform and current stage. The game does not attach images, gameplay,
-saves or scores. No token is built into the game or stored for you.
-
-For a local browser check, serve the repository's `docs` folder and run
-`python native/tests/browser_marked_report.py http://localhost:3000`.
-The test intercepts all report requests locally; it does not contact the inbox.
+File Galaga feedback from its Game Reports page in Project Desk. The game does not open a report form when you press **N**.

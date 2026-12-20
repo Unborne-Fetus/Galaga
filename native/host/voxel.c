@@ -559,13 +559,24 @@ static void cockpit_corner_hud(GalagaVoxel *v,const GalagaFrame *f) {
         }
     }
 }
-/* Screen-space copy of the live cabinet ship-loss sprite. The original
-   frame, palette and transparency are untouched; only magnification changes. */
+/* The first cabinet cel shows a red fighter inside the flash. In the
+   cockpit we see the flash from inside, so fill across that silhouette
+   without changing the original colored rim or subsequent explosion cels. */
 static void cockpit_death_sprite(GalagaVoxel *v,const GalagaFrame *f) {
     if(!v->death_sprite || !(f->blast_mask&(UINT64_C(1)<<(0x62/2))))return;
     uint32_t art[1024];
     int sx,sy,sw,sh;
     if(!galaga_sprite_pixels(f,0x62,art,&sx,&sy,&sw,&sh))return;
+    if(f->sprites[0x62]==0x20 && sw==32 && sh==32) {
+        for(int row=0;row<sh;++row) {
+            uint32_t *line=art+row*sw;
+            int first=0,last=sw-1;
+            while(first<sw && !line[first])++first;
+            while(last>first && !line[last])--last;
+            for(int col=first+1;col<last;++col)
+                if(!line[col])line[col]=0xffff0000u;
+        }
+    }
     const float fill=fmaxf((float)v->w/sw,(float)v->h/sh);
     const float small=fminf((float)v->w/sw,(float)v->h/sh);
     const int step=(int)fmaxf(1.f,ceilf(v->reduce_effects?small*.52f:fill*1.15f));
